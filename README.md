@@ -1,25 +1,116 @@
 # Crew Hub
 
-A concept prototype for managing a student sports information crew at a work college.
+The crew platform for Sports Information and Communications: people, units, tiers and seats, with Google sign-in. Requests (tickets), training and shifts come in later steps.
 
-Open `index.html` in a browser. It is a single self-contained page with no build step. Use the **Viewing as** menu to switch between Director, Assistant Director, Lead, Assistant Lead, Crew Member and Coach. **Reset demo** restores the sample data.
+It runs on Cloudflare Workers with a D1 (SQLite) database. Pages are React Router routes, one file per page, so no single page carries all the work.
 
-All people, games and requests are sample data. Changes are saved in the browser only.
+The first click-through design is in [`prototype/index.html`](prototype/index.html). It runs entirely in the browser and stores nothing on a server.
 
-## What it covers
+## How it's organized
 
-- **Units:** one shared crew across five units (Statistics & Information, Marketing & Gameday Experience, Design & Still Creatives, Video & Motion Creatives, Broadcast). Each person holds a tier in every unit they join: Apprentice → Member → Assistant Lead → Lead. One Lead per unit, with one or two Assistant Lead seats.
-- **Training:** learn and practice steps for each tier, with sign-off from a Lead or the Director.
-- **Shifts:** game-day roles that require a unit and minimum tier.
-- **Requests:** ticketing that replaces Jira. Coaches submit by web form or email, tickets get a number and division automatically, move across a five-column board (Submitted → Assigned → In Progress → In Review → Completed), and are assigned by qualification and workload. Every ticket keeps an audit history.
-- **Notifications:** Slack messages to channels and individuals (previewed in the prototype).
-- **Reports:** production volume, turnaround, outstanding requests and revision rate by division.
-- **The Order of the Hoot:** an invite-only mascot crew, visible only to the Director and its members.
+| Unit | Seats |
+|---|---|
+| Statistics & Information | Lead, 1 Assistant Lead seat |
+| Marketing & Gameday Experience | Lead, 1 Assistant Lead seat |
+| Design & Still Creatives | Lead, 1 Assistant Lead seat (staff can make it 2) |
+| Video & Motion Creatives | Lead, 1 Assistant Lead seat (staff can make it 2) |
+| Broadcast | Lead, 2 Assistant Lead seats: Production and On-air |
+| The Order of the Hoot | No student leads. Grand Owl (the Director), then Wing, Talon and Fledgling. Invite only. |
 
-## Planned for the real build
+- **One shared crew pool.** Each person has a tier in each unit: Apprentice, Member, Assistant Lead or Lead.
+- **One Lead per unit.** The database enforces it.
+- **Make Lead.** It promotes an Assistant Lead. The previous Lead moves into their seat.
+- **The Order of the Hoot** is visible only to the Director and its members, never to the Assistant Director. Order ranks never raise anyone's role elsewhere.
 
-- College Google sign-in limited to the college domain
-- A real requests inbox for email intake
-- A Slack app for notifications
-- A shared database in place of browser storage
-- An hours export for the Work Program
+## Who can do what
+
+| | Director | Asst. Director | Lead | Asst. Lead | Crew | Coach |
+|---|:-:|:-:|:-:|:-:|:-:|:-:|
+| See units | ✓ | ✓ (not the Order) | ✓ | ✓ | ✓ | |
+| Add people, deactivate crew | ✓ | ✓ | | | | |
+| Add an Assistant Director | ✓ | | | | | |
+| Move people up to Member | ✓ | ✓ | own unit | | | |
+| Assistant Lead changes, Make Lead, seats | ✓ | ✓ | | | | |
+| Anything in the Order | ✓ | | | | | |
+
+The rules live in `app/lib/permissions.ts` and `app/lib/units.ts`. They are tested in `tests/`. Every server action checks them again, so hiding a button is never the only protection. Every change is written to an audit log that cannot be edited or deleted.
+
+## Project layout
+
+```
+cloudflare.config.ts   Worker settings: database, domain, Director's email, secrets
+workers/app.ts         Worker entry; hands requests to React Router
+app/
+  routes.ts            URL → page file
+  routes/              one file per page (login, layout, home, units, people, person, auth)
+  lib/permissions.ts   who can do what
+  lib/units.ts         tier, Lead and seat rules
+  lib/auth/            Google sign-in and sessions
+  db/schema.ts         database tables
+drizzle/               database migrations
+scripts/               demo data and a D1 helper
+tests/                 rule tests (npm test)
+prototype/             the original single-page design
+```
+
+## Run it on your computer
+
+Needs Node 22 or newer.
+
+```sh
+npm install
+npm run db:migrate:local   # create the local database
+npm run db:demo:local      # optional: sample people on example.edu
+npm run dev                # http://localhost:5173
+```
+
+Locally, the sign-in page has a test form. Enter any added person's email, such as `director@example.edu`, `ad@example.edu`, `maya@example.edu` (a Lead), `priya@example.edu` (an Order member) or `coach@example.edu`. The form works only under `npm run dev` on localhost.
+
+To try Google sign-in locally, copy `.dev.vars.example` to `.dev.vars` and fill it in.
+
+Checks:
+
+```sh
+npm test            # rule tests
+npm run typecheck
+npm run build
+```
+
+## Put it online
+
+1. **Google sign-in.**
+   - In Google Cloud Console, create an OAuth client of type "Web application". Use the college's Google Workspace project if IT allows it.
+   - Add the redirect URI `https://<your-worker-address>/auth/google/callback`, and `http://localhost:5173/auth/google/callback` for local testing.
+   - Set the consent screen to **Internal**, so only college accounts can use it.
+2. **Settings.** In `cloudflare.config.ts`:
+   - set `ALLOWED_DOMAIN` to the college's email domain
+   - set `DIRECTOR_EMAIL` to your college address
+3. **Database.**
+   - Run `npx cf d1 create crew-hub`.
+   - Paste the ID it prints into `DATABASE_ID` in `cloudflare.config.ts`.
+   - Run `npm run db:migrate:remote`.
+4. **Secrets.** Set these two with `npx cf workers secrets update`, or in the Cloudflare dashboard. They never go in the repo.
+   - `GOOGLE_CLIENT_ID`
+   - `GOOGLE_CLIENT_SECRET`
+5. **Deploy.** Run `npm run deploy`.
+   - Sign in with `DIRECTOR_EMAIL` first: that sign-in creates the Director account. It works only while no Director exists.
+   - Then add everyone else on **People**. Only people you've added can sign in.
+
+**Note for IT:** Crew Hub stores student names, college emails, class years and crew roles in Cloudflare D1. Check this against the college's data policies before real students are added.
+
+## Changing the database
+
+1. Edit `app/db/schema.ts`.
+2. Run `npm run db:generate` and review the new file in `drizzle/`.
+3. Apply it with `npm run db:migrate:local`, and later with `npm run db:migrate:remote`.
+
+## What's next
+
+1. **Requests.** Coach intake by web form and email, numbered tickets, the board from Submitted to Completed, assignment, review and approval, with Slack notices.
+2. **Reports.** Volume, turnaround and what's outstanding.
+3. **Training.** Training paths, achievements and certifications that unlock tiers.
+4. **Shifts.** Availability, the schedule and swaps.
+
+## License
+
+MIT
