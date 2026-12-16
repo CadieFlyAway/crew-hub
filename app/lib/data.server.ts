@@ -1,5 +1,5 @@
 /** Database access shared by routes. */
-import { and, asc, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import * as schema from "../db/schema";
 import type { Actor, Membership, Seat, StaffRole, Unit } from "./types";
@@ -13,7 +13,8 @@ export interface Person {
   name: string;
   staffRole: StaffRole | null;
   coachTeam: string | null;
-  year: string | null;
+  classYear: number | null;
+  hoursTarget: number | null;
   active: boolean;
 }
 
@@ -114,4 +115,25 @@ type BatchItem = Parameters<DB["batch"]>[0][number];
 export function runBatch(d: DB, items: BatchItem[]) {
   if (!items.length) return Promise.resolve([]);
   return d.batch(items as [BatchItem, ...BatchItem[]]);
+}
+
+/** Approved and pending minutes per person within a date range. */
+export async function hourTotals(d: DB, starts: string, ends: string) {
+  const rows = await d
+    .select({
+      personId: schema.hourEntries.personId,
+      status: schema.hourEntries.status,
+      minutes: sql<number>`sum(${schema.hourEntries.minutes})`,
+    })
+    .from(schema.hourEntries)
+    .where(and(gte(schema.hourEntries.date, starts), lte(schema.hourEntries.date, ends)))
+    .groupBy(schema.hourEntries.personId, schema.hourEntries.status)
+    .all();
+  const totals = new Map<string, { approved: number; pending: number }>();
+  for (const r of rows) {
+    const t = totals.get(r.personId) ?? { approved: 0, pending: 0 };
+    t[r.status] += Number(r.minutes);
+    totals.set(r.personId, t);
+  }
+  return totals;
 }

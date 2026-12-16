@@ -29,7 +29,7 @@ main.narrow{max-width:560px;padding-top:12vh}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:20px;align-items:start}
 .muted{color:var(--mute)}.small{font-size:14px}
 .chip{display:inline-block;font-size:13px;padding:2px 9px;border-radius:99px;background:var(--brand2);color:light-dark(var(--brand),#b9c8f5);font-weight:600;white-space:nowrap}
-.chip.warn{background:var(--acc2);color:var(--acc)}
+.chip.warn{background:var(--acc2);color:light-dark(#b3361b,#ff8a6e)}
 .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--line)}
 .row:first-child{border-top:0}.row .grow{flex:1 1 180px}
 .unit{border-top:6px solid var(--u)}
@@ -53,3 +53,18 @@ ol.log{list-style:none;padding:0;margin:0}ol.log li{padding:8px 0;border-top:1px
 
 /* Wide tables scroll sideways on phones instead of widening the page. */
 .scroll { overflow-x: auto; }
+
+/* Hours */
+.warn{color:light-dark(#b3361b,#ff8a6e)}
+.chip.ok{background:light-dark(#e3f5ec,#173328);color:light-dark(#17663f,#8fe0b6)}
+.inline .grow{flex:1 1 220px}.inline .grow input{width:100%}
+.meter{position:relative;height:12px;border-radius:99px;background:var(--line);overflow:hidden;margin:6px 0 16px}
+.meter span{position:absolute;inset:0 auto 0 0;border-radius:99px}
+.meter .pend{background:light-dark(#b9c8f5,#3a4a7a)}
+.meter .ok{background:var(--brand)}
+td.wrap{white-space:normal;min-width:160px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.outcome{padding:10px 0;border-top:1px solid var(--line)}.outcome:first-of-type{border-top:0}
+.outcome h3{margin:0 0 2px;font-size:16px}
+.scroll{position:relative}
+@media (max-width:480px){nav{padding-inline:8px;gap:2px}nav a{padding:12px 9px;font-size:15px}}

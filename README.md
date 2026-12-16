@@ -1,6 +1,6 @@
 # Crew Hub
 
-The crew platform for Sports Information and Communications: people, units, tiers and seats, with Google sign-in. Requests (tickets), training and shifts come in later steps.
+The crew platform for Sports Information and Communications: people, units, tiers and seats, work hours, and learning outcomes, with Google sign-in. Requests (tickets), training and shifts come in later steps.
 
 It runs on Cloudflare Workers with a D1 (SQLite) database. Pages are React Router routes, one file per page, so no single page carries all the work.
 
@@ -22,6 +22,16 @@ The first click-through design is in [`prototype/index.html`](prototype/index.ht
 - **Make Lead.** It promotes an Assistant Lead. The previous Lead moves into their seat.
 - **The Order of the Hoot** is visible only to the Director and its members, never to the Assistant Director. Order ranks never raise anyone's role elsewhere.
 
+## Work hours and learning outcomes
+
+These follow the college's Work Program.
+
+- **Hours.** Every crew member owes 150 hours a semester. Juniors and seniors can take 180 or 240. Staff set each person's class year and target on their page.
+- **Logging and approval.** Crew log their hours on **Hours**. Entries count once approved, by staff or by the Lead of the unit the work was for. Nobody approves their own hours, and hours for the Order are approved by the Director only.
+- **Pace.** Hours shows each person's pace against their target: *on pace*, *behind* (more than a week's worth short), or *target met*. The expected hours grow evenly across the semester's dates, which staff enter on the same page.
+- **Learning outcomes.** **Outcomes** lists the college's five Common Learning Outcomes in its own words, plus each unit's goals. Evaluations and training will be built on these.
+- **Class year.** Crew Hub shows each person's class year with the college's focus for it: the basics, exercising skills, becoming a crew leader, training new crew members.
+
 ## Who can do what
 
 | | Director | Asst. Director | Lead | Asst. Lead | Crew | Coach |
@@ -31,9 +41,14 @@ The first click-through design is in [`prototype/index.html`](prototype/index.ht
 | Add an Assistant Director | ✓ | | | | | |
 | Move people up to Member | ✓ | ✓ | own unit | | | |
 | Assistant Lead changes, Make Lead, seats | ✓ | ✓ | | | | |
+| Log own hours | | | ✓ | ✓ | ✓ | |
+| Approve hours | ✓ | ✓ (not the Order) | own unit | | | |
+| Set class year and hours target, semester dates | ✓ | ✓ | | | | |
+| Edit unit goals | ✓ | ✓ | own unit | | | |
+| Edit the Common Learning Outcomes | ✓ | | | | | |
 | Anything in the Order | ✓ | | | | | |
 
-The rules live in `app/lib/permissions.ts` and `app/lib/units.ts`. They are tested in `tests/`. Every server action checks them again, so hiding a button is never the only protection. Every change is written to an audit log that cannot be edited or deleted.
+The rules live in `app/lib/permissions.ts`, `app/lib/units.ts` and `app/lib/hours.ts`. They are tested in `tests/`. Every server action checks them again, so hiding a button is never the only protection. Every change is written to an audit log that cannot be edited or deleted.
 
 ## Project layout
 
@@ -45,6 +60,7 @@ app/
   routes/              one file per page (login, layout, home, units, people, person, auth)
   lib/permissions.ts   who can do what
   lib/units.ts         tier, Lead and seat rules
+  lib/hours.ts         hour targets, logging, approval, pace and outcome rules
   lib/auth/            Google sign-in and sessions
   db/schema.ts         database tables
 drizzle/               database migrations
@@ -63,6 +79,8 @@ npm run db:migrate:local   # create the local database
 npm run db:demo:local      # optional: sample people on example.edu
 npm run dev                # http://localhost:5173
 ```
+
+The demo data includes a semester that is always seven weeks in, some logged hours (one person on pace, one behind, a few waiting for approval) and example unit goals.
 
 Locally, the sign-in page has a test form. Enter any added person's email, such as `director@example.edu`, `ad@example.edu`, `maya@example.edu` (a Lead), `priya@example.edu` (an Order member) or `coach@example.edu`. The form works only under `npm run dev` on localhost.
 
@@ -95,8 +113,9 @@ npm run build
 5. **Deploy.** Run `npm run deploy`.
    - Sign in with `DIRECTOR_EMAIL` first: that sign-in creates the Director account. It works only while no Director exists.
    - Then add everyone else on **People**. Only people you've added can sign in.
+   - Add the semester's first and last days on **Hours**, so pace can be worked out.
 
-**Note for IT:** Crew Hub stores student names, college emails, class years and crew roles in Cloudflare D1. Check this against the college's data policies before real students are added.
+**Note for IT:** Crew Hub stores student names, college emails, class years, crew roles and work hours in Cloudflare D1. Check this against the college's data policies before real students are added.
 
 ## Changing the database
 
@@ -109,7 +128,8 @@ npm run build
 1. **Requests.** Coach intake by web form and email, numbered tickets, the board from Submitted to Completed, assignment, review and approval, with Slack notices.
 2. **Reports.** Volume, turnaround and what's outstanding.
 3. **Training.** Training paths, achievements and certifications that unlock tiers.
-4. **Shifts.** Availability, the schedule and swaps.
+4. **Shifts.** Availability, the schedule and swaps, feeding hours automatically.
+5. **Semester evaluations.** The student's reflection, then the supervisor's notes on each outcome, with hours, requests, training and tier changes filled in as evidence. If the college has its own evaluation system, Crew Hub prepares evaluations rather than replacing it.
 
 ## License
 

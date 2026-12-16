@@ -15,6 +15,27 @@
       "when": 1797425287975,
       "tag": "0001_seed_units",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1797462292627,
+      "tag": "0002_hours_and_outcomes",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1797462302905,
+      "tag": "0003_year_data_and_common_outcomes",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1797462303626,
+      "tag": "0004_drop_text_year",
+      "breakpoints": true
     }
   ]
 }

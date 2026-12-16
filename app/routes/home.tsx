@@ -1,5 +1,19 @@
 import { actorContext, cloudflareContext } from "~/context";
-import { db, loadOrg } from "~/lib/data.server";
+import { eq } from "drizzle-orm";
+import * as schema from "~/db/schema";
+import { db, hourTotals, loadOrg } from "~/lib/data.server";
+import {
+  canApproveHours,
+  CLASS_YEARS,
+  collegeToday,
+  DEFAULT_TARGET,
+  hoursText,
+  isCrew,
+  pace,
+  PACE_LABEL,
+  semesterOn,
+  YEAR_FOCUS,
+} from "~/lib/hours";
 import { canSeeUnit, isStaff, ROLE_LABEL, roleOf } from "~/lib/permissions";
 import { tierName, unitSeats } from "~/lib/units";
 import type { Route } from "./+types/home";
@@ -7,7 +21,27 @@ import type { Route } from "./+types/home";
 export async function loader({ context }: Route.LoaderArgs) {
   const a = context.get(actorContext);
   const { env } = context.get(cloudflareContext);
-  const org = await loadOrg(db(env));
+  const d = db(env);
+  const [org, semesters, pendingRows] = await Promise.all([
+    loadOrg(d),
+    d.select().from(schema.semesters).all(),
+    d.select({ personId: schema.hourEntries.personId, unitId: schema.hourEntries.unitId })
+      .from(schema.hourEntries).where(eq(schema.hourEntries.status, "pending")).all(),
+  ]);
+  const today = collegeToday();
+  const sem = semesterOn(semesters, today);
+  const me = org.people.find((p) => p.id === a.id);
+  let hours = null;
+  if (isCrew(a) && sem && me) {
+    const target = me.hoursTarget ?? DEFAULT_TARGET;
+    const t = (await hourTotals(d, sem.starts, sem.ends)).get(a.id) ?? { approved: 0, pending: 0 };
+    const p = pace({ semester: sem, today, targetMinutes: target * 60, ...t });
+    hours = { semester: sem.name, target, approved: hoursText(t.approved), status: PACE_LABEL[p.status], behind: p.status === "behind" };
+  }
+  const toApprove = pendingRows.filter((e) => {
+    const u = org.units.find((x) => x.id === e.unitId);
+    return u && canApproveHours(a, e, u);
+  }).length;
   const visible = org.units.filter((u) => canSeeUnit(a, u));
   const mine = a.memberships
     .map((m) => {
@@ -21,6 +55,9 @@ export async function loader({ context }: Route.LoaderArgs) {
     first: a.name.split(" ")[0],
     role: ROLE_LABEL[roleOf(a, org.units)],
     coachTeam: a.coachTeam,
+    year: me?.classYear ? `${CLASS_YEARS[me.classYear]} · ${YEAR_FOCUS[me.classYear]}` : null,
+    hours,
+    toApprove,
     mine,
     staff: isStaff(a)
       ? {
@@ -44,8 +81,25 @@ export default function Home({ loaderData: d }: Route.ComponentProps) {
         <p>
           {d.role}
           {d.coachTeam ? ` · ${d.coachTeam}` : ""}
+          {d.year ? ` · ${d.year}` : ""}
         </p>
       </div>
+      {(d.hours || d.toApprove > 0) && (
+        <div className="grid">
+          {d.hours && (
+            <a className="card" href="/hours" style={{ textDecoration: "none", color: "inherit" }}>
+              <div className="num" style={{ fontSize: 42 }}>{d.hours.approved}<span className="muted" style={{ fontSize: 20 }}> / {d.hours.target}</span></div>
+              <span className={d.hours.behind ? "warn" : "muted"}>hours approved, {d.hours.semester} · {d.hours.status}</span>
+            </a>
+          )}
+          {d.toApprove > 0 && (
+            <a className="card" href="/hours" style={{ textDecoration: "none", color: "inherit" }}>
+              <div className="num" style={{ fontSize: 42 }}>{d.toApprove}</div>
+              <span className="muted">hour entries waiting for your approval</span>
+            </a>
+          )}
+        </div>
+      )}
       {d.staff && (
         <div className="grid">
           <div className="card"><div className="num" style={{ fontSize: 42 }}>{d.staff.people}</div><span className="muted">active people</span></div>

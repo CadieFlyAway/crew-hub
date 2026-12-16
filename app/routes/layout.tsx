@@ -2,7 +2,8 @@ import { Form, NavLink, Outlet, redirect } from "react-router";
 import { actorContext, cloudflareContext } from "~/context";
 import { getActor } from "~/lib/auth/session.server";
 import { db } from "~/lib/data.server";
-import { canManagePeople, ROLE_LABEL, roleOf } from "~/lib/permissions";
+import { isCrew } from "~/lib/hours";
+import { canManagePeople, isStaff, ROLE_LABEL, roleOf } from "~/lib/permissions";
 import type { Unit } from "~/lib/types";
 import * as schema from "~/db/schema";
 import type { Route } from "./+types/layout";
@@ -26,8 +27,14 @@ export async function loader({ context }: Route.LoaderArgs) {
     name: a.name,
     role: ROLE_LABEL[roleOf(a, units)],
     nav: [
-      { to: "/", label: "Dashboard" },
+      { to: "/", label: "Home" },
       ...(a.coachTeam && !a.staffRole && !a.memberships.length ? [] : [{ to: "/units", label: "Units" }]),
+      ...(isCrew(a) || isStaff(a)
+        ? [
+            { to: "/hours", label: "Hours" },
+            { to: "/outcomes", label: "Outcomes" },
+          ]
+        : []),
       ...(canManagePeople(a) ? [{ to: "/people", label: "People" }] : []),
     ],
   };

@@ -3,11 +3,22 @@ import { eq } from "drizzle-orm";
 import { actorContext, cloudflareContext } from "~/context";
 import * as schema from "~/db/schema";
 import { endAllSessions } from "~/lib/auth/session.server";
-import { auditFor, db, loadOrg, membershipWrites, runBatch } from "~/lib/data.server";
+import { auditFor, db, hourTotals, loadOrg, membershipWrites, runBatch } from "~/lib/data.server";
 import { done, refuse, str } from "~/lib/forms.server";
 import { assertSameOrigin } from "~/lib/http.server";
 import { canChangeTier, canManagePeople, canSeeUnit, isDirector, ROLE_LABEL, roleOf } from "~/lib/permissions";
 import { TIER } from "~/lib/types";
+import {
+  CLASS_YEARS,
+  collegeToday,
+  DEFAULT_TARGET,
+  hoursText,
+  pace,
+  PACE_LABEL,
+  semesterOn,
+  targetsFor,
+  YEAR_FOCUS,
+} from "~/lib/hours";
 import { checkTierChange, maxTier, tierName, unitSeats } from "~/lib/units";
 import type { Route } from "./+types/person";
 
@@ -15,6 +26,7 @@ export const meta: Route.MetaFunction = ({ loaderData }) => [{ title: `${loaderD
 
 const ACTION_LABEL: Record<string, string> = {
   person_added: "Added",
+  work_details_changed: "Class year or hours target changed",
   person_deactivated: "Deactivated",
   person_reactivated: "Reactivated",
   tier_changed: "Tier changed",
@@ -51,12 +63,38 @@ export async function loader({ params, context }: Route.LoaderArgs) {
       };
     });
 
+  const semesters = crew ? await d.select().from(schema.semesters).all() : [];
+  const today = collegeToday();
+  const sem = semesterOn(semesters, today);
+  let hours = null;
+  if (crew && sem) {
+    const target = p.hoursTarget ?? DEFAULT_TARGET;
+    const t = (await hourTotals(d, sem.starts, sem.ends)).get(p.id) ?? { approved: 0, pending: 0 };
+    const s = pace({ semester: sem, today, targetMinutes: target * 60, ...t });
+    hours = {
+      semester: sem.name,
+      target,
+      approved: hoursText(t.approved),
+      pending: hoursText(t.pending),
+      expected: hoursText(s.expected),
+      status: PACE_LABEL[s.status],
+      behind: s.status === "behind",
+    };
+  }
+
   return {
     id: p.id,
     name: p.name,
+    crew,
+    classYear: p.classYear,
+    hoursTarget: p.hoursTarget ?? DEFAULT_TARGET,
+    focus: p.classYear ? YEAR_FOCUS[p.classYear] : null,
+    classYears: CLASS_YEARS,
+    targets: [150, 180, 240],
+    hours,
     email: p.email,
     active: p.active,
-    detail: p.coachTeam ?? p.year ?? "",
+    detail: p.coachTeam ?? (p.classYear ? CLASS_YEARS[p.classYear] : ""),
     role: ROLE_LABEL[roleOf({ ...p, memberships: ms }, org.units)],
     self: p.id === a.id,
     canToggle: p.id !== a.id && p.staffRole !== "director" && (p.staffRole === null || isDirector(a)),
@@ -119,6 +157,26 @@ export async function action({ request, params, context }: Route.ActionArgs) {
     return done(`Saved: ${tierName(unit, toTier)} in ${unit.short}.`);
   }
 
+  if (intent === "work") {
+    if (p.staffRole || p.coachTeam) return refuse("Only crew have a class year and hours target.");
+    const classYear = Number(str(f, "classYear"));
+    const hoursTarget = Number(str(f, "hoursTarget"));
+    if (!CLASS_YEARS[classYear]) return refuse("Choose a class year.");
+    if (!targetsFor(classYear).includes(hoursTarget))
+      return refuse("First-years and sophomores work 150 hours. Juniors and seniors can work 150, 180 or 240.");
+    await runBatch(d, [
+      d.update(schema.people).set({ classYear, hoursTarget }).where(eq(schema.people.id, p.id)),
+      d.insert(schema.auditLog).values({
+        actorId: a.id,
+        action: "work_details_changed",
+        subjectType: "person",
+        subjectId: p.id,
+        detail: { from: { classYear: p.classYear, hoursTarget: p.hoursTarget }, classYear, hoursTarget },
+      }),
+    ]);
+    return done(`Saved: ${CLASS_YEARS[classYear]}, ${hoursTarget} hours a semester.`);
+  }
+
   if (intent === "toggle") {
     if (p.id === a.id) return refuse("You can’t deactivate yourself.");
     if (p.staffRole === "director" || (p.staffRole && !isDirector(a))) return refuse("Only the Director can do that.", 403);
@@ -150,6 +208,37 @@ export default function Person({ loaderData: p }: Route.ComponentProps) {
         {!p.active && <span className="chip"> inactive</span>}
       </p>
       {r && <p className={`notice${r.ok ? " ok" : ""}`} role="status">{r.ok ? r.message : r.reason}</p>}
+
+      {p.crew && (
+        <div className="card">
+          <h2>Work</h2>
+          {p.focus && <p className="muted">Year {p.classYear}: {p.focus.toLowerCase()}.</p>}
+          {p.hours ? (
+            <p className={p.hours.behind ? "warn" : undefined}>
+              {p.hours.semester}: <strong>{p.hours.status}</strong>. {p.hours.approved} of {p.hours.target} hours approved
+              {p.hours.pending !== "0" ? `, ${p.hours.pending} pending` : ""}; about {p.hours.expected} expected by today.
+            </p>
+          ) : (
+            <p className="muted">No semester covers today. Add one on the Hours page.</p>
+          )}
+          <Form method="post" className="inline">
+            <input type="hidden" name="intent" value="work" />
+            <label>Class year
+              <select name="classYear" defaultValue={p.classYear ?? ""} required>
+                <option value="" disabled>Choose</option>
+                {Object.entries(p.classYears).map(([n, label]) => <option key={n} value={n}>{label}</option>)}
+              </select>
+            </label>
+            <label>Hours a semester
+              <select name="hoursTarget" defaultValue={p.hoursTarget}>
+                {p.targets.map((t) => <option key={t} value={t}>{t} ({t / 15} a week)</option>)}
+              </select>
+            </label>
+            <button type="submit" disabled={busy}>Save</button>
+          </Form>
+          <p className="small muted">First-years and sophomores work 150 hours. Juniors and seniors can work 150, 180 or 240.</p>
+        </div>
+      )}
 
       {p.units.length > 0 && (
         <div className="card">

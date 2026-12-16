@@ -5,6 +5,7 @@ import * as schema from "~/db/schema";
 import { db, loadOrg, runBatch } from "~/lib/data.server";
 import { refuse, str } from "~/lib/forms.server";
 import { assertSameOrigin } from "~/lib/http.server";
+import { CLASS_YEARS, DEFAULT_TARGET } from "~/lib/hours";
 import { canManagePeople, canSeeUnit, isDirector, ROLE_LABEL, roleOf } from "~/lib/permissions";
 import type { Route } from "./+types/people";
 
@@ -19,13 +20,14 @@ export async function loader({ context }: Route.LoaderArgs) {
   return {
     domain: env.ALLOWED_DOMAIN,
     canAddStaff: isDirector(a),
+    classYears: CLASS_YEARS,
     people: org.people.map((p) => {
       const ms = org.memberships.filter((m) => m.personId === p.id);
       return {
         id: p.id,
         name: p.name,
         active: p.active,
-        detail: p.coachTeam ?? p.year ?? "",
+        detail: p.coachTeam ?? (p.classYear ? CLASS_YEARS[p.classYear] : ""),
         role: ROLE_LABEL[roleOf({ ...p, memberships: ms }, org.units)],
         // Only units this viewer may see, so the Order never leaks.
         units: visible
@@ -46,13 +48,15 @@ export async function action({ request, context }: Route.ActionArgs) {
   const name = str(f, "name", 80);
   const email = str(f, "email", 120).toLowerCase();
   const kind = str(f, "kind");
-  const extra = str(f, "extra", 60) || null;
+  const team = str(f, "team", 60) || null;
+  const classYear = Number(str(f, "classYear")) || null;
   if (!name) return refuse("Add a name.");
   if (!/^[^@\s]+@[^@\s]+$/.test(email) || !email.endsWith(`@${env.ALLOWED_DOMAIN.toLowerCase()}`))
     return refuse(`Use a ${env.ALLOWED_DOMAIN} address.`);
   if (!["crew", "coach", "assistant_director"].includes(kind)) return refuse("Choose a kind.");
   if (kind === "assistant_director" && !isDirector(a)) return refuse("Only the Director adds an Assistant Director.", 403);
-  if (kind === "coach" && !extra) return refuse("Add the coach’s team.");
+  if (kind === "coach" && !team) return refuse("Add the coach’s team.");
+  if (kind === "crew" && !(classYear && CLASS_YEARS[classYear])) return refuse("Choose a class year.");
   if (await d.select({ id: schema.people.id }).from(schema.people).where(eq(schema.people.email, email)).get())
     return refuse("Someone with that email is already on the list.");
 
@@ -63,8 +67,9 @@ export async function action({ request, context }: Route.ActionArgs) {
       name,
       email,
       staffRole: kind === "assistant_director" ? "assistant_director" : null,
-      coachTeam: kind === "coach" ? extra : null,
-      year: kind === "crew" ? extra : null,
+      coachTeam: kind === "coach" ? team : null,
+      classYear: kind === "crew" ? classYear : null,
+      hoursTarget: kind === "crew" ? DEFAULT_TARGET : null,
     }),
     d.insert(schema.auditLog).values({
       actorId: a.id,
@@ -97,7 +102,12 @@ export default function People({ loaderData: d }: Route.ComponentProps) {
               {d.canAddStaff && <option value="assistant_director">Assistant Director</option>}
             </select>
           </label>
-          <label>Year or team<input name="extra" maxLength={60} placeholder="Sophomore, or Women’s Soccer" /></label>
+          <label>Class year (crew)
+            <select name="classYear" defaultValue="1">
+              {Object.entries(d.classYears).map(([n, label]) => <option key={n} value={n}>{label}</option>)}
+            </select>
+          </label>
+          <label>Team (coaches)<input name="team" maxLength={60} placeholder="Women’s Soccer" /></label>
           <button type="submit" disabled={busy}>Add</button>
         </Form>
       </div>

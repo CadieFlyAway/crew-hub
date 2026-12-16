@@ -10,6 +10,8 @@ export default [
   layout("routes/layout.tsx", [
     index("routes/home.tsx"),
     route("units", "routes/units.tsx"),
+    route("hours", "routes/hours.tsx"),
+    route("outcomes", "routes/outcomes.tsx"),
     route("people", "routes/people.tsx"),
     route("people/:id", "routes/person.tsx"),
   ]),

@@ -20,8 +20,10 @@ export const people = sqliteTable("people", {
   staffRole: text("staff_role", { enum: ["director", "assistant_director"] }),
   /** Set for coaches: the team they request coverage for. */
   coachTeam: text("coach_team"),
-  /** Class year for crew, such as "First-year". */
-  year: text("year"),
+  /** Crew only: 1 first-year, 2 sophomore, 3 junior, 4 senior. */
+  classYear: integer("class_year"),
+  /** Crew only: work hours owed per semester (150, 180 or 240). */
+  hoursTarget: integer("hours_target"),
   /** Inactive people cannot sign in. Kept so history still names them. */
   active: integer("active", { mode: "boolean" }).notNull().default(true),
   createdAt: integer("created_at").notNull().default(now),
@@ -113,4 +115,57 @@ export const auditLog = sqliteTable(
     detail: text("detail", { mode: "json" }).$type<Record<string, unknown>>(),
   },
   (t) => [index("audit_subject").on(t.subjectType, t.subjectId)],
+);
+
+/** A semester's dates, for hour targets and pace. Dates are YYYY-MM-DD. */
+export const semesters = sqliteTable("semesters", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  starts: text("starts").notNull(),
+  ends: text("ends").notNull(),
+});
+
+/**
+ * Work hours a crew member logs. Pending until approved by staff, or by the
+ * Lead of the unit the work was for.
+ */
+export const hourEntries = sqliteTable(
+  "hour_entries",
+  {
+    id: text("id").primaryKey(),
+    personId: text("person_id")
+      .notNull()
+      .references(() => people.id),
+    unitId: text("unit_id")
+      .notNull()
+      .references(() => units.id),
+    /** YYYY-MM-DD, college time. */
+    date: text("date").notNull(),
+    /** Whole minutes, in quarter-hour steps. */
+    minutes: integer("minutes").notNull(),
+    note: text("note").notNull().default(""),
+    status: text("status", { enum: ["pending", "approved"] })
+      .notNull()
+      .default("pending"),
+    approvedBy: text("approved_by").references(() => people.id),
+    createdAt: integer("created_at").notNull().default(now),
+  },
+  (t) => [index("hours_person_date").on(t.personId, t.date), index("hours_status").on(t.status)],
+);
+
+/**
+ * Learning outcomes. Rows with no unit are the college's common outcomes;
+ * rows with a unit are that unit's own goals.
+ */
+export const outcomes = sqliteTable(
+  "outcomes",
+  {
+    id: text("id").primaryKey(),
+    unitId: text("unit_id").references(() => units.id),
+    name: text("name").notNull(),
+    description: text("description").notNull().default(""),
+    sort: integer("sort").notNull().default(0),
+    active: integer("active", { mode: "boolean" }).notNull().default(true),
+  },
+  (t) => [index("outcomes_unit").on(t.unitId)],
 );
