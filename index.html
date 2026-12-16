@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Crew Hub prototype</title>
+<meta name="claude:search" content="A clickable prototype of a management app for a college sports information student crew: five units with tiers from Apprentice to Lead, game-day shift staffing, training sign-offs, badges and a hidden mascot society. Includes a ticketing system where coaches submit requests by web form or email, tickets route to a division, move across a five-column kanban board, get assigned by qualification and workload, post Slack-style notifications, keep an audit history and feed production reports. Switch personas from Director to Coach to see role permissions.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#f4f5f8,#0d1220);--card:light-dark(#fff,#161d2f);--ink:light-dark(#121620,#e9ecf3);--mute:light-dark(#5a6275,#9aa3b8);
+--line:light-dark(#e1e4ec,#273049);--brand:#1d3a8a;--brand2:light-dark(#e7ecfa,#1e2a4d);--acc:#ff5a36;--acc2:light-dark(#fff0eb,#3a1f1a);--ok:light-dark(#127a4a,#5fd39a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.num{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-weight:700;line-height:1.05;margin:0}
+h1{font-size:clamp(34px,5vw,50px)}h2{font-size:26px;margin-bottom:12px}h3{font-size:21px}
+button,select{font:inherit;font-size:15px;min-height:44px;border-radius:10px;cursor:pointer}
+button{border:0;padding:0 16px;background:var(--brand);color:#fff;font-weight:600}
+button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+button.acc{background:var(--acc)}
+button:disabled{opacity:.45;cursor:not-allowed}
+select{border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 10px;font-size:16px;max-width:100%}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+header{background:var(--brand);color:#fff}
+.top{max-width:1240px;margin:auto;padding:14px max(16px,4vw) 0;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.logo{display:flex;align-items:center;gap:10px;font:700 26px "Barlow Condensed",sans-serif;margin-right:auto}
+.seg{display:flex;background:#ffffff22;border-radius:12px;padding:4px;gap:4px}
+.seg button{background:transparent;min-height:38px;padding:0 12px}
+.seg button[aria-pressed=true]{background:#fff;color:var(--brand)}
+nav{max-width:1240px;margin:auto;padding:8px max(16px,4vw) 0;display:flex;gap:4px;overflow-x:auto}
+nav a{flex:none;color:#fff;text-decoration:none;padding:12px 16px;border-radius:10px 10px 0 0;font-weight:600;opacity:.8}
+nav a.on{background:var(--bg);color:var(--ink);opacity:1}
+main{max-width:1240px;margin:auto;padding:28px max(16px,4vw) 40px}
+.hero{display:flex;flex-wrap:wrap;gap:16px 40px;align-items:end;margin-bottom:24px}
+.hero p{margin:6px 0 0;color:var(--mute)}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-bottom:24px}
+.fig{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.fig .num{font-size:42px}.fig.hot{background:var(--acc);color:#fff;border-color:var(--acc)}
+.fig span{display:block;font-size:14px;color:inherit;opacity:.8}
+.cols{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:20px;align-items:start}
+@media(max-width:820px){.cols{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:20px}
+.muted{color:var(--mute)}.small{font-size:14px}
+.chip{display:inline-block;font-size:13px;padding:2px 9px;border-radius:99px;background:var(--brand2);color:light-dark(var(--brand),#b9c8f5);font-weight:600;white-space:nowrap}
+.chip.warn{background:var(--acc2);color:var(--acc)}.chip.ok{background:light-dark(#e3f5ec,#173328);color:var(--ok)}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--line)}
+.row:first-of-type{border-top:0}
+.row .grow{flex:1 1 180px}
+.ev{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:20px}
+.evh{display:flex;justify-content:space-between;gap:12px;align-items:start;margin-bottom:8px}
+.when{font:700 15px "Barlow Condensed",sans-serif;color:var(--acc);letter-spacing:.02em}
+.bar{height:8px;border-radius:99px;background:var(--line);overflow:hidden;margin:8px 0 4px}.bar i{display:block;height:100%;background:var(--brand)}
+.av{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:700;color:#fff;flex:none}
+.who{display:flex;align-items:center;gap:8px;font-weight:600}
+.tracks{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:20px}
+.lv{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:10px 0}
+.lv i{height:10px;border-radius:4px;background:var(--line)}.lv i.on{background:var(--brand)}.lv i.next{background:repeating-linear-gradient(45deg,var(--acc) 0 4px,transparent 4px 8px)}
+.step{display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line);font-size:15px}
+.step input{width:22px;height:22px;accent-color:var(--brand);flex:none}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font-weight:600;color:var(--mute);font-size:14px}
+.dots{display:inline-flex;gap:3px;margin-right:6px;vertical-align:middle}.dots i{width:10px;height:10px;border-radius:3px;background:var(--line)}.dots i.on{background:var(--brand)}
+.board{display:grid;grid-template-columns:repeat(4,minmax(240px,1fr));gap:14px;overflow-x:auto;padding-bottom:8px}
+.colm{background:light-dark(#e9ebf1,#121829);border-radius:14px;padding:10px}
+.colm h3{padding:6px 6px 10px;display:flex;justify-content:space-between}
+.tk{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px}
+.tk .k{font-size:13px;color:var(--mute);font-weight:600}
+.tk .t{font-weight:600;margin:4px 0 8px}
+.tk .mv{display:flex;gap:6px;margin-top:10px}.tk .mv button{flex:1;min-height:40px;padding:0}
+.crew{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:20px}
+.badges{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+.bdg{display:flex;flex-direction:column;align-items:center;width:72px;text-align:center;font-size:12px;line-height:1.2;gap:4px}
+.bdg.off{opacity:.3}
+.filter{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.uc{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;white-space:nowrap}
+.uc::before{content:"";width:10px;height:10px;border-radius:3px;background:var(--u)}
+.tchip{display:inline-block;font-size:13px;font-weight:600;padding:2px 9px;border-radius:99px;border:1.5px solid var(--u);color:var(--ink);white-space:nowrap}
+.tchip.t3{background:color-mix(in srgb,var(--u) 25%,transparent)}.tchip.t4{background:var(--u);color:#fff}
+.leads{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:24px}
+.lead{display:flex;flex-direction:column;gap:6px;background:var(--card);border:1px solid var(--line);border-top:5px solid var(--u);border-radius:14px;padding:12px 14px;color:var(--ink);text-decoration:none}
+.units{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:20px}
+.unit{border-top:6px solid var(--u)}
+.tier{padding-top:8px}.tier .row:first-of-type{border-top:0}
+.lv i.on{background:var(--u,var(--brand))}
+.filter.scroll{flex-wrap:nowrap}.filter button{flex:none}
+.seg2{display:flex;gap:6px;margin:4px 0 8px}.seg2 button{flex:1}
+.secret{background:#2a1a3a;color:#f3e9d2;border-color:#2a1a3a}
+.unit.secret{border-top-color:#f2c14e}
+.secret .muted{color:#cbb9dd}.secret .row,.secret .step,.secret .tier .row{border-color:#ffffff22}
+.secret .chip{background:#ffffff1f;color:#f3e9d2}.secret button.ghost{color:#f3e9d2;border-color:#ffffff44}
+.secret select{background:#3a2850;color:#f3e9d2;border-color:#ffffff33}
+.secret .lv i{background:#ffffff26}.secret .lv i.on{background:#f2c14e}.secret .uc::before{background:#f2c14e}
+.lead.secret{color:#f3e9d2;border-top-color:#f2c14e}
+.owl{flex:none}
+.names{display:flex;gap:6px;flex-wrap:wrap;width:100%}
+.names input{flex:1 1 140px;min-height:44px;font:inherit;font-size:16px;border:1px solid var(--line);border-radius:10px;padding:0 10px;background:var(--card);color:var(--ink)}
+.row .seg2{margin:0}.row .seg2 button{min-width:48px}
+.as{display:flex;align-items:center;gap:8px;font-size:14px}
+.as select{background:#ffffff22;color:#fff;border-color:#ffffff55;max-width:62vw}.as option{color:#121620;background:#fff}
+.board{grid-template-columns:repeat(5,minmax(230px,1fr))}
+.hero>button{margin-left:auto}
+button.tk{display:flex;flex-direction:column;gap:6px;width:100%;text-align:left;color:var(--ink);background:var(--card);font-weight:400;padding:12px;min-height:0}
+button.tk .t{margin:0}
+.tkrow{display:flex;width:100%;text-align:left;background:transparent;color:inherit;border:0;border-top:1px solid var(--line);border-radius:0;padding:10px 0;gap:10px;align-items:center;font-weight:400}
+.tkrow:first-of-type{border-top:0}.tkrow .grow{flex:1;display:flex;flex-direction:column;gap:2px}.tkrow .k,.sheet .k{font-size:13px;color:var(--mute);font-weight:600}
+.late{color:var(--acc);font-weight:600}
+.tags{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.steps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin:12px 0;width:100%}
+.steps span{font-size:13px;line-height:1.2;color:var(--mute)}.steps i{display:block;height:6px;border-radius:3px;background:var(--line);margin-bottom:4px}
+.steps .on{color:var(--ink)}.steps .on i{background:var(--brand)}
+.modal{position:fixed;inset:0;background:rgba(10,14,25,.55);z-index:20;overflow:auto;padding:24px 12px;display:flex;justify-content:center;align-items:flex-start}
+.sheet{background:var(--card);color:var(--ink);border-radius:16px;width:100%;max-width:760px;padding:20px;box-shadow:0 20px 60px #0005}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin:12px 0}.meta div{display:flex;flex-direction:column;gap:2px}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.rev{margin:8px 0;display:flex;flex-direction:column;gap:8px;align-items:flex-start}.rev label{width:100%}
+.form label,.sheet label{display:flex;flex-direction:column;gap:4px;font-size:14px;font-weight:600;margin-top:10px}
+.form input:not([type=checkbox]),.form textarea,.sheet textarea{font:inherit;font-size:16px;border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--bg);color:var(--ink);min-height:44px;width:100%}
+.form select,.sheet select{width:100%}
+label.inline{flex-direction:row!important;align-items:center;gap:8px}
+.form input[type=checkbox],.sheet input[type=checkbox]{width:22px;height:22px;accent-color:var(--brand)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0 14px}
+.msg{padding:8px 0;border-top:1px solid var(--line)}
+.log{list-style:none;padding:0;margin:8px 0}.log li{display:flex;flex-direction:column;padding:8px 0;border-top:1px solid var(--line)}
+.hb{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) auto;gap:10px;align-items:center;padding:6px 0}
+.track{height:14px;background:var(--line);border-radius:4px;overflow:hidden;display:block}.track i{display:block;height:100%;border-radius:4px;background:var(--brand)}
+.track.two{height:auto;display:flex;flex-direction:column;gap:3px;background:none}.track.two i{height:9px}
+.cols2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:0 20px;align-items:start}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;font-weight:600;max-width:calc(100% - 32px);opacity:0;pointer-events:none;transition:opacity .2s}
+#toast.show{opacity:1}
+@media(prefers-reduced-motion:reduce){#toast{transition:none}}
+footer{max-width:1240px;margin:auto;padding:0 max(16px,4vw) 40px;color:var(--mute);font-size:14px}
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <div class="logo"><svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="9" fill="#ff5a36"/><circle cx="17" cy="18" r="9" fill="none" stroke="#fff" stroke-width="3"/><path d="M17 18V13M14 6h6" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg>Crew Hub</div>
+    <label class="as"><span>Viewing as</span><select id="asSel"></select></label>
+    <button class="ghost" style="color:#fff;border-color:#ffffff55" data-act="reset" id="reset">Reset demo</button>
+  </div>
+  <nav id="nav" aria-label="Sections"></nav>
+</header>
+<main id="main"><p>Loading…</p></main>
+<footer>Concept prototype for a student sports information crew. All crew, games and requests are sample data. In the real build: college single sign-on, a real requests inbox, Slack notifications and an hours export for the Work Program.</footer>
+<div id="toast" role="status" aria-live="polite"></div>
+<script>
+{
+const TIERS=['Not in unit','Apprentice','Member','Assistant Lead','Lead'];
+const U={
+ stats:{n:'Statistics & Information',s:'Stats & Info',c:'#1d3a8a',learn:['Stat definitions and live-input drills','Game notes, records and box score fixes'],prac:['Spot 2 home games and input one half','Run the stats table for 2 games and coach an apprentice']},
+ mgx:{n:'Marketing & Gameday Experience',s:'Marketing & Gameday',c:'#e8461f',learn:['Brand voice, posting rules and scoreboard basics','Promotions planning and PA scripting'],prac:['Live-post 2 games or run the scoreboard twice','Plan and run a themed game night']},
+ design:{n:'Design & Still Creatives',s:'Design & Stills',c:'#be185d',learn:['Culling, captions and the graphics template kit','Shooting in gym light and building a gameday graphics package'],prac:['Edit 2 galleries and make 3 graphics','Cover a home doubleheader and review an apprentice’s work']},
+ video:{n:'Video & Motion Creatives',s:'Video & Motion',c:'#6d28d9',learn:['Shooting highlights and organizing footage','Editing to deadline with motion templates'],prac:['Shoot highlights for 2 games','Cut the weekly highlight reel']},
+ bcast:{n:'Broadcast',s:'Broadcast',c:'#0f7c86',learn:['Camera framing and following play','Switching, replay and calling shots'],prac:['Run camera for 2 games','Direct a game beside the Lead'],pair:[['prod','Production'],['air','On-air']],tracks:{prod:{learn:'Switching, replay and calling shots',prac:'Direct a game beside the Lead'},air:{learn:'Game prep, spotting boards and interviews',prac:'Call 2 games and host a pregame show'}}},
+ hoot:{n:'The Order of the Hoot',s:'Order of the Hoot',c:'#6b3fa0',secret:true,noLeads:true,tiers:['Not in the Order','Fledgling','Talon','Wing','Grand Owl'],learn:['The Code: never speak, never unmask, never tell','Heat safety, hydration breaks and suit care'],prac:['Handle the mascot at 2 games','Perform a half with a handler watching']}
+};
+const UK=Object.keys(U),PUK=UK.filter(u=>!U[u].secret);
+const R={'Stats spotter':['stats',1],'Stat inputter':['stats',2],'Recap writer':['stats',2],
+ 'Scoreboard':['mgx',1],'Promotions':['mgx',1],'Live social':['mgx',2],'PA announcer':['mgx',3],
+ 'Photographer':['design',2],'Gameday graphics':['design',2],
+ 'Highlight shooter':['video',1],'Highlight editor':['video',2],
+ 'Camera':['bcast',1],'Replay & graphics':['bcast',2],'Play-by-play':['bcast',2],'Director':['bcast',3,'prod'],'Pregame host':['bcast',3,'air'],
+ 'Mascot handler':['hoot',1],'Mascot performer':['hoot',2]};
+const CREW={
+ maya:{n:'Maya Torres',yr:'Junior',c:'#1d3a8a',hrs:64,done:12},
+ sam:{n:'Sam Okafor',yr:'Senior',c:'#0f7c86',hrs:71,done:10},
+ lena:{n:'Lena Brooks',yr:'Sophomore',c:'#c2410c',hrs:47,done:14},
+ ava:{n:'Ava Chen',yr:'Junior',c:'#be185d',hrs:52,done:11},
+ marcus:{n:'Marcus Hill',yr:'Senior',c:'#6d28d9',hrs:66,done:9},
+ jordan:{n:'Jordan Ellis',yr:'Sophomore',c:'#0e7490',hrs:41,done:9},
+ rosa:{n:'Rosa Diaz',yr:'Sophomore',c:'#b45309',hrs:38,done:6},
+ eli:{n:'Eli Grant',yr:'First-year',c:'#334155',hrs:19,done:2},
+ priya:{n:'Priya Nair',yr:'First-year',c:'#9d174d',hrs:22,done:3},
+ theo:{n:'Theo Park',yr:'First-year',c:'#4d7c0f',hrs:15,done:1}
+};
+const P=Object.keys(CREW);
+const PERS={
+ dir:{label:'Director (you)',n:'You (Director)'},
+ ad:{label:'Alex Rivera · Assistant Director',n:'Alex Rivera (Assistant Director)'},
+ maya:{label:'Maya Torres · Lead',stu:'maya'},
+ jordan:{label:'Jordan Ellis · Assistant Lead',stu:'jordan'},
+ priya:{label:'Priya Nair · Crew Member',stu:'priya'},
+ coach:{label:'Coach Whitfield · Coach',n:'Coach Dana Whitfield',coach:1}
+};
+const COACHES=[['Coach Dana Whitfield',"Women's basketball"],['Coach Luis Reyes',"Men's basketball"],['Coach Grace Okoye',"Women's soccer"],['Coach Hannah Patel','Softball'],['Coach Ben Laurent','Swimming']];
+const SPORTS=["Women's basketball","Men's basketball","Women's soccer","Men's soccer",'Volleyball','Swimming','Cross country','Softball'];
+const OPP=['Blue Ridge','Piedmont Valley','Foothills','Laurel Hill','Cedar Creek','Riverbend'];
+const TYPES=[['Game recap','stats',2],['Game notes','stats',1],['Stats or records request','stats',2],['Roster or bio update','stats',1],
+ ['Social media post','mgx',2],['Promotion or giveaway','mgx',1],['PA announcement','mgx',3],['Gameday event','mgx',2],
+ ['Photo coverage','design',2],['Graphic or poster','design',2],['Headshots','design',2],
+ ['Highlight video','video',1],['Hype video','video',2],['Recruiting video','video',2],
+ ['Livestream','bcast',2],['Interview segment','bcast',2]];
+const TY=Object.fromEntries(TYPES.map(t=>[t[0],t]));
+const KW=[[/recap|preview|write-?up|story/,'Game recap'],[/game notes/,'Game notes'],[/stats?\b|record|box score/,'Stats or records request'],[/roster|bio/,'Roster or bio update'],[/headshot/,'Headshots'],[/photo|pictures|gallery/,'Photo coverage'],[/graphic|poster|flyer/,'Graphic or poster'],[/recruit/,'Recruiting video'],[/hype/,'Hype video'],[/highlight|reel|video/,'Highlight video'],[/livestream|stream|broadcast/,'Livestream'],[/interview/,'Interview segment'],[/promo|giveaway|contest/,'Promotion or giveaway'],[/announce/,'PA announcement'],[/instagram|social|post\b|tweet/,'Social media post'],[/senior night|senior day|theme night/,'Gameday event']];
+const ST=['Submitted','Assigned','In Progress','In Review','Completed'];
+const H=3600e3,DAY=24*H;
+const TIER0={
+ maya:{stats:4,mgx:1,design:0,video:0,bcast:2,hoot:0},sam:{stats:0,mgx:2,design:0,video:3,bcast:4,hoot:0},
+ lena:{stats:2,mgx:4,design:1,video:0,bcast:0,hoot:0},ava:{stats:0,mgx:0,design:4,video:2,bcast:0,hoot:2},
+ marcus:{stats:0,mgx:0,design:2,video:4,bcast:2,hoot:0},jordan:{stats:2,mgx:1,design:0,video:0,bcast:3,hoot:0},
+ rosa:{stats:1,mgx:3,design:1,video:0,bcast:0,hoot:3},eli:{stats:2,mgx:0,design:0,video:0,bcast:1,hoot:0},
+ priya:{stats:1,mgx:1,design:2,video:0,bcast:0,hoot:0},theo:{stats:0,mgx:0,design:0,video:1,bcast:1,hoot:1}};
+const nm=w=>CREW[w]?CREW[w].n:w;
+function makeSeed(){
+ const now=Date.now();let sd=11;const rnd=()=>(sd=(sd*9301+49297)%233280)/233280;const pick=a=>a[Math.floor(rnd()*a.length)];
+ const ld=u=>nm(P.find(p=>TIER0[p][u]===4));
+ const mk=o=>{const c=now-o.age*H,t=TY[o.type],div=t[1],L=[];const log=(dt,a)=>L.push({t:c+dt,a});
+  log(0,`Submitted by ${o.coach} via ${o.src==='email'?'email':'web form'}`);
+  log(60e3,`Ticket number assigned. Division set automatically: ${U[div].s}${o.kw?` (matched “${o.kw}”)`:' (from request type)'}`);
+  if(o.st>=1)log(Math.min(o.age*0.15,2)*H,`Assigned to ${nm(o.w)} by ${o.by||ld(div)}`);
+  if(o.st>=2)log(Math.min(o.age*0.3,4)*H,`${nm(o.w)} started work`);
+  if(o.st>=3)log(o.age*0.8*H,`${nm(o.w)} submitted for review`);
+  return {id:'SID-'+o.n,type:o.type,div,title:o.title,det:o.det||'',coach:o.coach,sport:o.sport,src:o.src,created:c,due:now+o.due*H,rush:!!o.rush,st:o.st,w:o.w||'',rev:0,vol:[],done:0,log:L}};
+ const act=[
+  {n:220,type:'Recruiting video',title:'Recruiting video: spring prospects day',coach:'Coach Grace Okoye',sport:"Women's soccer",src:'email',kw:'recruit',age:6,due:9*24,st:0},
+  {n:219,type:'Headshots',title:'Headshots for the spring softball roster',coach:'Coach Hannah Patel',sport:'Softball',src:'email',kw:'headshot',age:3,due:5*24,st:0},
+  {n:218,type:'Promotion or giveaway',title:'Halftime free throw contest',coach:'Coach Dana Whitfield',sport:"Women's basketball",src:'form',age:26,due:46,st:0,rush:1},
+  {n:216,type:'Game notes',title:'Game notes: Piedmont Valley doubleheader',coach:'Coach Luis Reyes',sport:"Men's basketball",src:'email',kw:'game notes',age:2,due:52,st:0},
+  {n:214,type:'Game recap',title:'Recap: WBB vs. Blue Ridge',coach:'Coach Dana Whitfield',sport:"Women's basketball",src:'form',age:5,due:20,st:1,w:'eli'},
+  {n:215,type:'Photo coverage',title:'Photo gallery: WBB vs. Blue Ridge',coach:'Coach Dana Whitfield',sport:"Women's basketball",src:'form',age:28,due:30,st:2,w:'priya'},
+  {n:209,type:'Social media post',title:'Social calendar for the week',coach:'Coach Luis Reyes',sport:"Men's basketball",src:'form',age:72,due:20,st:2,w:'lena'},
+  {n:217,type:'Livestream',title:'Refresh the broadcast scorebug',coach:'Alex Rivera',sport:"Men's basketball",src:'form',age:144,due:-20,st:2,w:'jordan',by:'Alex Rivera (Assistant Director)'},
+  {n:205,type:'Highlight video',title:'January highlight reel',coach:'Coach Luis Reyes',sport:"Men's basketball",src:'email',kw:'highlight',age:120,due:5*24,st:2,w:'marcus'},
+  {n:212,type:'Graphic or poster',title:'Senior day graphics (MBB)',coach:'Coach Luis Reyes',sport:"Men's basketball",src:'form',age:96,due:40,st:3,w:'ava'},
+  {n:211,type:'Game recap',title:'Swimming meet preview',coach:'Coach Ben Laurent',sport:'Swimming',src:'email',kw:'preview',age:50,due:-3,st:3,w:'maya'}
+ ];
+ const tickets=act.map(mk);
+ const base={stats:14,mgx:22,design:34,video:70,bcast:40};
+ for(let i=0;i<30;i++){
+  const t=pick(TYPES),div=t[1],cands=P.filter(p=>TIER0[p][div]>=t[2]);if(!cands.length)continue;
+  const w=pick(cands),sport=pick(SPORTS),coach=(COACHES.find(c=>c[1]===sport)||pick(COACHES))[0];
+  const c=now-(1.6+i*0.95)*DAY,ta=Math.min(base[div]*(0.6+rnd()*0.9)*H,now-2*H-c),rev=rnd()<0.22,src=rnd()<0.4?'email':'form',lead=ld(div);
+  const L=[{t:c,a:`Submitted by ${coach} via ${src==='email'?'email':'web form'}`},{t:c+60e3,a:`Ticket number assigned. Division set automatically: ${U[div].s} (from request type)`},{t:c+ta*0.1,a:`Assigned to ${nm(w)} by ${lead}`},{t:c+ta*0.2,a:`${nm(w)} started work`},{t:c+ta*0.7,a:`${nm(w)} submitted for review`}];
+  if(rev)L.push({t:c+ta*0.78,a:`Revision requested by ${lead}: “Tighten it up and double-check names.”`},{t:c+ta*0.93,a:`${nm(w)} submitted for review`});
+  L.push({t:c+ta,a:`Approved and completed by ${lead}`},{t:c+ta+60e3,a:`${coach} notified by email`});
+  tickets.push({id:'SID-'+(204-i),type:t[0],div,title:`${t[0]}: ${sport}${/recap|notes|Photo|Highlight|Livestream/.test(t[0])?' vs. '+pick(OPP):''}`,det:'',coach,sport,src,created:c,due:c+(2+Math.floor(rnd()*5))*DAY,rush:rnd()<0.12,st:4,w,rev:rev?1:0,vol:[],done:c+ta,log:L});
+ }
+ return {as:'dir',hootOn:true,invites:[],seq:221,
+ seats:{stats:[['','']],mgx:[['','']],design:[['','']],video:[['','']],bcast:[['prod','Production'],['air','On-air']],hoot:[['','']]},
+ tier:clone(TIER0),
+ spec:{'jordan.bcast':'prod'},ready:[],track:{},
+ prog:{'priya.stats':[true,true],'priya.design':[true,false],'theo.bcast':[true,true],'eli.stats':[true,false]},
+ queue:[{w:'marcus',u:'bcast',k:'up',sp:'air'},{w:'theo',u:'bcast',k:'up'},{w:'sam',u:'mgx',k:'up'},{w:'eli',u:'design',k:'join'}],
+ done:{},tickets,
+ slack:[{t:now-2*H,ch:'#sid-requests',a:'New request SID-216 from Coach Luis Reyes: Game notes: Piedmont Valley doubleheader → Stats & Info'},{t:now-2*H+60e3,ch:'@Maya Torres',a:'SID-216 needs an assignee in Stats & Info'},{t:now-3*H,ch:'#sid-requests',a:'New request SID-219 from Coach Hannah Patel: Headshots for the spring softball roster → Design & Stills'},{t:now-5*H,ch:'@Eli Grant',a:'You’re on SID-214 (Recap: WBB vs. Blue Ridge). Due in 20h.'},{t:now-8*H,ch:'#sid-requests',a:'SID-217 is overdue (Broadcast, Jordan Ellis)'}],
+ events:[
+  {id:'e1',d:'Wed, Jan 20',tm:'6:00 pm',sp:"Women's basketball",opp:'vs. Blue Ridge',s:[['Stat inputter','maya'],['Stats spotter','priya'],['Recap writer','eli'],['Scoreboard','rosa'],['Live social','lena'],['Photographer','ava'],['Highlight shooter',''],['Camera','theo'],['Play-by-play',''],['Director','jordan']]},
+  {id:'e2',d:'Sat, Jan 23',tm:'2:00 pm',sp:"Women's basketball",opp:'vs. Piedmont Valley',s:[['Stat inputter',''],['Stats spotter',''],['Scoreboard',''],['PA announcer',''],['Photographer',''],['Highlight shooter',''],['Camera',''],['Replay & graphics',''],['Director','sam'],['Mascot performer',''],['Mascot handler','theo']]},
+  {id:'e3',d:'Sat, Jan 23',tm:'4:00 pm',sp:"Men's basketball",opp:'vs. Piedmont Valley',s:[['Stat inputter','maya'],['Stats spotter','eli'],['Scoreboard','rosa'],['Live social',''],['Gameday graphics',''],['Highlight shooter','marcus'],['Camera','theo'],['Play-by-play','jordan'],['Pregame host',''],['Director','sam'],['Mascot performer','ava'],['Mascot handler','']]},
+  {id:'e4',d:'Sun, Jan 24',tm:'11:00 am',sp:'Swimming',opp:'vs. Foothills',s:[['Recap writer',''],['Live social','lena'],['Photographer','priya']]}
+ ]};
+}
+const KEY='crewhub-v6',HRS=3;
+let S,ME=null,filt='all',repDiv='all',openId=null,showForm=false;
+function clone(o){return JSON.parse(JSON.stringify(o))}
+try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!S||!S.tickets)S=makeSeed();
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const $=id=>document.getElementById(id);
+const esc=x=>String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const first=w=>CREW[w].n.split(' ')[0];
+const staff=()=>S.as==='dir'||S.as==='ad';
+const sup=staff;
+const isCoach=()=>!!PERS[S.as].coach;
+const TN=(u,t)=>(U[u].tiers||TIERS)[t];
+const tr=(w,u)=>S.tier[w][u];
+const vis=u=>!U[u].secret||(S.hootOn&&(S.as==='dir'||(!!ME&&tr(ME,u)>0)));
+const VUK=()=>UK.filter(vis);
+const NL=u=>!!U[u].noLeads;
+const seats=u=>S.seats[u];
+const spec=(w,u)=>S.spec[w+'.'+u]||'';
+const seatName=(u,sp)=>esc((seats(u).find(x=>x[0]===sp)||['',''])[1]);
+const hasSeat=(u,sp)=>seats(u).some(x=>x[0]===sp);
+const seatOf=(u,sp)=>hasSeat(u,sp)?sp:seats(u)[0][0];
+const holder=(u,sp)=>P.find(p=>tr(p,u)===3&&seatOf(u,spec(p,u))===sp);
+const tname=(w,u)=>{const t=tr(w,u),n=t===3&&!NL(u)&&seats(u).length>1?seatName(u,seatOf(u,spec(w,u))):'';return TN(u,t)+(n?', '+n:'')};
+const can=(w,r)=>{const [u,l,sp]=R[r],t=tr(w,u);return t>=l&&!(sp&&t===3&&hasSeat(u,sp)&&seatOf(u,spec(w,u))!==sp)};
+const reqT=r=>{const [u,l,sp]=R[r];return TN(u,l)+(sp&&hasSeat(u,sp)?` (${seatName(u,sp)})`:'')+'+'};
+const onDeck=(w,u)=>S.ready.some(x=>x.w===w&&x.u===u);
+const doneN=w=>CREW[w].done+(S.done[w]||0);
+const av=w=>`<span class="av" style="background:${CREW[w].c}">${CREW[w].n.split(' ').map(x=>x[0]).join('')}</span>`;
+const whoH=w=>`<span class="who">${av(w)}${CREW[w].n}</span>`;
+const uchip=(u,txt)=>u?`<span class="uc" style="--u:${U[u].c}">${txt||U[u].s}</span>`:'<span class="chip warn">Needs division</span>';
+const prog=(w,u)=>S.prog[w+'.'+u]||[false,false];
+const queued=(w,u)=>S.queue.some(q=>q.w===w&&q.u===u);
+const lead=u=>P.find(p=>tr(p,u)===4);
+const inTier=(u,t)=>P.filter(p=>tr(p,u)===t);
+const allSlots=()=>S.events.flatMap(e=>e.s.map((s,i)=>({e,s,i}))).filter(x=>vis(R[x.s[0]][0]));
+const shiftHrs=w=>allSlots().filter(x=>x.s[1]===w).length*HRS;
+const bar4=(t,next,n=4)=>`<div class="lv" style="grid-template-columns:repeat(${n},1fr)">${[1,2,3,4].slice(0,n).map(i=>`<i class="${i<=t?'on':next&&i===t+1?'next':''}"></i>`).join('')}</div>`;
+const OWL=`<svg class="owl" width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><path d="M8 10l6 4h12l6-4v16c0 7-5 12-12 12S8 33 8 26z" fill="#f3e9d2"/><circle cx="15" cy="21" r="5" fill="#2a1a3a"/><circle cx="25" cy="21" r="5" fill="#2a1a3a"/><circle cx="15" cy="21" r="2" fill="#f2c14e"/><circle cx="25" cy="21" r="2" fill="#f2c14e"/><path d="M18 27l2 3 2-3z" fill="#f2c14e"/></svg>`;
+const BADGES=[
+ ['Triple threat','In 3+ units',w=>PUK.filter(u=>tr(w,u)>0).length>=3,'3'],
+ ['Leadership track','Assistant Lead or Lead anywhere',w=>PUK.some(u=>tr(w,u)>=3),'★'],
+ ['Workhorse','50+ hours this term',w=>CREW[w].hrs>=50,'50'],
+ ['Closer','10+ requests done',w=>doneN(w)>=10,'10']
+];
+const earned=w=>BADGES.filter(b=>b[2](w)).map(b=>b[0]);
+const badge=(b,w)=>{const on=b[2](w);return `<div class="bdg${on?'':' off'}" title="${b[1]}"><svg width="44" height="48" viewBox="0 0 44 48" aria-hidden="true"><path d="M22 2l18 10v22L22 46 4 34V12z" fill="${on?'#ff5a36':'#8891a5'}"/><path d="M22 7l14 8v17L22 41 8 32V15z" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="1.5"/><text x="22" y="29" text-anchor="middle" fill="#fff" font-family="Barlow Condensed,sans-serif" font-weight="700" font-size="15">${b[3]}</text></svg>${b[0]}</div>`};
+const toast=m=>{const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('show'),3200)};
+const reqH=r=>`${uchip(R[r][0])} <span class="small muted">${reqT(r)}</span>`;
+const ucls=u=>`card unit${U[u].secret?' secret':''}`;
+
+/* ---------- tickets: permissions ---------- */
+const actor=()=>PERS[S.as].n||CREW[ME].n;
+const roleOf=w=>{const m=Math.max(...PUK.map(u=>tr(w,u)));return m===4?'Lead':m===3?'Assistant Lead':'Crew Member'};
+const power=u=>staff()?'staff':!ME||!u?null:tr(ME,u)===4?'lead':tr(ME,u)===3?'al':null;
+const canSee=t=>staff()||(isCoach()?t.coach===PERS.coach.n:(t.div&&tr(ME,t.div)>0)||t.w===ME);
+const canAssign=t=>!!power(t.div);
+const canApprove=t=>(staff()||power(t.div)==='lead')&&t.w!==ME;
+const canRevise=t=>canAssign(t)&&t.w!==ME;
+const canWork=t=>t.w&&(t.w===ME||canAssign(t));
+const canReports=()=>staff()||(!!ME&&PUK.some(u=>tr(ME,u)===4));
+const now=()=>Date.now();
+const rel=ts=>{const d=now()-ts,m=Math.round(d/6e4);return m<1?'just now':m<60?m+'m ago':m<1440?Math.round(m/60)+'h ago':Math.round(m/1440)+'d ago'};
+const span=ms=>{const h=ms/H;return h<36?Math.max(1,Math.round(h))+'h':Math.round(h/24)+'d'};
+const overdue=t=>t.st<4&&t.due<now();
+const dueTxt=t=>t.st===4?'completed '+rel(t.done):overdue(t)?'overdue by '+span(now()-t.due):'due in '+span(t.due-now());
+const clock=ts=>new Date(ts).toLocaleString([], {weekday:'short',hour:'numeric',minute:'2-digit'});
+const minT=t=>(TY[t.type]||[0,0,1])[2];
+const tk=id=>S.tickets.find(t=>t.id===id);
+const openLoad=w=>S.tickets.filter(t=>t.w===w&&t.st>0&&t.st<4).length;
+const shiftsOf=w=>S.events.reduce((n,e)=>n+e.s.filter(s=>s[1]===w).length,0);
+function sugg(t){
+ if(!t.div)return [];
+ const min=minT(t);
+ return P.filter(p=>tr(p,t.div)>=min).map(p=>{const l=openLoad(p),sh=shiftsOf(p),v=t.vol.includes(p);
+  return {p,score:tr(p,t.div)*0.8+(2-l)*1.5-sh*0.4+(v?2:0),why:[tname(p,t.div),`${l} open ticket${l===1?'':'s'}`,`${sh} shift${sh===1?'':'s'} this week`,...(v?['volunteered']:[])]}}).sort((a,b)=>b.score-a.score);
+}
+const slack=(ch,a)=>S.slack.unshift({t:now(),ch,a});
+const logT=(t,a)=>t.log.push({t:now(),a});
+function classify(txt){const s=txt.toLowerCase();for(const [re,ty] of KW){const m=s.match(re);if(m)return {type:ty,kw:m[0].trim()}}return {type:'',kw:''}}
+function newTicket(o){
+ const id='SID-'+(S.seq++),div=o.type?TY[o.type][1]:'';
+ const t={id,type:o.type||'Unsorted',div,title:o.title,det:o.det||'',coach:o.coach,sport:o.sport,src:o.src,created:now(),due:now()+o.days*DAY,rush:!!o.rush,st:0,w:'',rev:0,vol:[],done:0,log:[]};
+ logT(t,`Submitted by ${o.coach} via ${o.src==='email'?'email':'web form'}`);
+ logT(t,div?`Ticket number assigned. Division set automatically: ${U[div].s}${o.kw?` (matched “${o.kw}”)`:' (from request type)'}`:'Ticket number assigned. No division matched; waiting for triage');
+ S.tickets.unshift(t);
+ slack('#sid-requests',`New ${t.rush?'RUSH ':''}request ${id} from ${o.coach}: ${o.title} → ${div?U[div].s:'needs triage'}`);
+ const L=div&&lead(div);if(L)slack('@'+nm(L),`${id} needs an assignee in ${U[div].s}`);
+ return t;
+}
+function assign(t,w,how){
+ const was=t.w;t.w=w;if(t.st===0)t.st=1;
+ logT(t,`${was?`Reassigned from ${nm(was)} to`:'Assigned to'} ${nm(w)} by ${actor()}${how||''}`);
+ slack('@'+nm(w),`You’re on ${t.id} (${t.title}). ${dueTxt(t)[0].toUpperCase()+dueTxt(t).slice(1)}.`);
+}
+
+/* ---------- shifts / units / training (from before) ---------- */
+function slotCtl(e,s,i){
+ const [r,w]=s;
+ if(sup()){
+  const used=e.s.map(x=>x[1]).filter((x,j)=>x&&j!==i);
+  const opts=P.filter(p=>can(p,r)&&!used.includes(p));
+  if(!opts.length&&!w)return `<span class="chip warn">${P.some(p=>can(p,r))?'Qualified crew all busy':'No one qualified yet'}</span>`;
+  return `<select id="sl-${e.id}-${i}" data-act="assign" data-e="${e.id}" data-i="${i}" aria-label="${r} for ${e.opp}"><option value="">Open shift</option>${opts.map(p=>`<option value="${p}"${p===w?' selected':''}>${CREW[p].n} · ${tname(p,R[r][0])}</option>`).join('')}</select>`;
+ }
+ if(w===ME)return `<span class="chip ok">You</span> <button class="ghost" data-act="drop" data-e="${e.id}" data-i="${i}">Drop</button>`;
+ if(w)return whoH(w);
+ if(e.s.some(x=>x[1]===ME))return `<span class="chip">Open</span>`;
+ return can(ME,r)?`<button class="acc" data-act="claim" data-e="${e.id}" data-i="${i}">Claim</button>`:`<span class="chip warn">Needs ${reqT(r).slice(0,-1)}</span>`;
+}
+function eventCard(e,compact){
+ const sl=e.s.map((s,i)=>[s,i]).filter(([s])=>vis(R[s[0]][0]));
+ const f=sl.filter(([s])=>s[1]).length;
+ return `<div class="card"><div class="evh"><div><div class="when">${e.d} · ${e.tm}</div><h3>${e.sp} ${e.opp}</h3></div><span class="chip${f<sl.length?' warn':' ok'}">${f}/${sl.length} staffed</span></div>
+ <div class="bar"><i style="width:${f/sl.length*100}%"></i></div>
+ ${sl.map(([s,i])=>`<div class="row"><div class="grow"><b>${s[0]}</b><div style="margin-top:2px">${compact?uchip(R[s[0]][0]):reqH(s[0])}</div></div>${compact&&s[1]&&sup()?whoH(s[1]):slotCtl(e,s,i)}</div>`).join('')}</div>`;
+}
+const qText=q=>q.k==='join'?`Wants to join ${U[q.u].n} as ${TN(q.u,1)}`:`${U[q.u].s}: ${TN(q.u,tr(q.w,q.u))} → ${TN(q.u,tr(q.w,q.u)+1)}${tr(q.w,q.u)===2&&!NL(q.u)&&seats(q.u).length>1?', '+seatName(q.u,seatOf(q.u,q.sp||'')):''}`;
+const blocker=q=>q.k==='up'&&!NL(q.u)&&tr(q.w,q.u)===2?holder(q.u,seatOf(q.u,q.sp||'')):null;
+const qBtns=(q,i)=>{const b=blocker(q);return b?`<span class="chip warn">Seat held by ${first(b)}</span><button class="ghost" data-act="deck" data-q="${i}">Keep on deck</button>`:`<button data-act="approve" data-q="${i}">Approve</button><button class="ghost" data-act="deny" data-q="${i}">Not yet</button>`};
+function queueCard(){
+ const qs=S.queue.map((q,i)=>[q,i]).filter(([q])=>vis(q.u));
+ return `<div class="card"><h2>Promotions waiting</h2>${qs.length?qs.map(([q,i])=>`<div class="row"><div class="grow">${whoH(q.w)}<div class="small" style="margin-top:4px">${qText(q)}</div><div class="small muted">${NL(q.u)?'Grand Owl: you':`${TN(q.u,4)}: ${lead(q.u)?CREW[lead(q.u)].n:'none'}`}</div></div>${qBtns(q,i)}</div>`).join(''):'<p class="muted">Nothing waiting. Join requests and promotions land here.</p>'}</div>`;
+}
+function depth(){
+ const items=[];
+ VUK().filter(u=>!NL(u)).forEach(u=>{
+  if(!lead(u))items.push([u,`No ${TN(u,4)}`,`Appoint one from the ${TN(u,3)}s`]);
+  seats(u).forEach(([sp,n])=>{if(!holder(u,sp)){const m=inTier(u,2);const d=m.filter(p=>onDeck(p,u));items.push([u,`Open seat: ${TN(u,3)}${seats(u).length>1?', '+esc(n):''}`,d.length?`On deck: ${d.map(first).join(', ')}`:m.length?`Could step up: ${m.map(first).join(', ')}`:`No ${TN(u,2)}s yet`])}});
+ });
+ const roles=[...new Set(allSlots().filter(x=>!x.s[1]).map(x=>x.s[0]))].filter(r=>P.filter(p=>can(p,r)).length<2);
+ roles.forEach(r=>{const [u,t]=R[r];const n=P.filter(p=>tr(p,u)===t-1).map(first);items.push([u,`Thin bench: ${r}`,`${P.filter(p=>can(p,r)).length} qualified${n.length?` · one tier away: ${n.join(', ')}`:''}`])});
+ return `<div class="card" style="border-color:var(--acc)"><h2>Bench depth</h2>${items.length?items.map(x=>`<div class="row"><div class="grow">${uchip(x[0])}<div style="margin-top:4px"><b>${x[1]}</b></div><div class="small muted">${x[2]}</div></div></div>`).join(''):'<p class="muted">Every leadership seat is filled.</p>'}</div>`;
+}
+function summons(){
+ if(!S.hootOn||!ME||!S.invites.includes(ME))return '';
+ return `<div class="card unit secret" style="--u:${U.hoot.c}"><div class="evh"><h2>A sealed message</h2>${OWL}</div><p>You have been tapped for <b>The Order of the Hoot</b>, the crew behind the mascot. Tell no one. Not even your roommate.</p><div style="display:flex;gap:10px;flex-wrap:wrap"><button class="acc" data-act="hootyes">Accept</button><button class="ghost" data-act="hootno">Decline</button></div></div>`;
+}
+const tkRow=t=>`<button class="tkrow" data-act="open" data-id="${t.id}"><span class="grow"><span class="k">${t.id} · ${esc(t.type)}</span><b>${esc(t.title)}</b><span class="small muted">${esc(t.coach)} · <span class="${overdue(t)?'late':''}">${dueTxt(t)}</span></span></span><span class="chip">${ST[t.st]}</span></button>`;
+function dashboard(){
+ const open=allSlots().filter(x=>!x.s[1]).length;
+ if(sup()){
+  const hrs=allSlots().filter(x=>x.s[1]).length*HRS;
+  const na=S.tickets.filter(t=>t.st===0),od=S.tickets.filter(overdue);
+  return `<div class="hero"><div><h1>Week of January 18</h1><p>${S.events.length} home events · ${P.length} crew across ${PUK.length} units${vis('hoot')?', plus one order that does not exist':''}</p></div></div>
+  <div class="figs"><div class="fig hot"><div class="num">${open}</div><span>open shifts</span></div><div class="fig"><div class="num">${na.length}</div><span>requests to assign</span></div><div class="fig"><div class="num">${od.length}</div><span>requests overdue</span></div><div class="fig"><div class="num">${hrs}</div><span>crew hours scheduled</span></div></div>
+  <div class="leads">${VUK().map(u=>{const l=lead(u);return `<a class="lead${U[u].secret?' secret':''}" href="#units" style="--u:${U[u].c}"><span class="small">${U[u].s}</span>${NL(u)?'<b>Grand Owl: you</b>':l?whoH(l):`<b>No ${TN(u,4)}</b>`}<span class="small muted">${P.filter(p=>tr(p,u)).length} ${U[u].secret?'members':'crew'}</span></a>`}).join('')}</div>
+  <div class="cols"><div><div class="card"><h2>Requests needing attention</h2>${[...na,...od].map(tkRow).join('')||'<p class="muted">All caught up.</p>'}</div><h2>Next up</h2>${eventCard(S.events[0],true)}</div><div>${queueCard()}${depth()}</div></div>`;
+ }
+ const mine=allSlots().filter(x=>x.s[1]===ME);
+ const claim=allSlots().filter(x=>!x.s[1]&&can(ME,x.s[0])&&!x.e.s.some(y=>y[1]===ME));
+ const mt=S.tickets.filter(t=>t.w===ME&&t.st<4);
+ const nb=BADGES.find(b=>!b[2](ME));
+ const best=PUK.filter(u=>tr(ME,u)>0&&tr(ME,u)<3).sort((a,b)=>prog(ME,b).filter(Boolean).length-prog(ME,a).filter(Boolean).length)[0];
+ return `<div class="hero"><div><h1>Hi, ${first(ME)}</h1><p>${CREW[ME].yr} · ${roleOf(ME)} · ${PUK.filter(u=>tr(ME,u)).map(u=>`${U[u].s} ${TN(u,tr(ME,u))}`).join(' · ')}</p></div></div>
+ ${summons()}
+ <div class="figs"><div class="fig hot"><div class="num">${mine.length}</div><span>shifts this week</span></div><div class="fig"><div class="num">${mt.length}</div><span>open requests on you</span></div><div class="fig"><div class="num">${CREW[ME].hrs}</div><span>hours this term</span></div><div class="fig"><div class="num">${earned(ME).length}/${BADGES.length}</div><span>badges earned</span></div></div>
+ <div class="cols"><div>
+  <div class="card"><h2>My requests</h2>${mt.map(tkRow).join('')||'<p class="muted">Nothing assigned to you right now.</p>'}</div>
+  <div class="card"><h2>My shifts</h2>${mine.length?mine.map(x=>`<div class="row"><div class="grow"><div class="when">${x.e.d} · ${x.e.tm}</div><b>${x.s[0]}</b> · ${x.e.sp} ${x.e.opp}</div><button class="ghost" data-act="drop" data-e="${x.e.id}" data-i="${x.i}">Drop</button></div>`).join(''):'<p class="muted">No shifts yet. Claim one below.</p>'}</div>
+  <div class="card"><h2>Open shifts you can work</h2>${claim.length?claim.map(x=>`<div class="row"><div class="grow"><div class="when">${x.e.d} · ${x.e.tm}</div><b>${x.s[0]}</b> · ${x.e.sp} ${x.e.opp}<div style="margin-top:2px">${uchip(R[x.s[0]][0])}</div></div><button class="acc" data-act="claim" data-e="${x.e.id}" data-i="${x.i}">Claim</button></div>`).join(''):'<p class="muted">Nothing open at your tiers.</p>'}</div>
+ </div><div>
+  ${best?`<div class="card"><h2>Next promotion</h2>${uchip(best,U[best].n)}<h3 style="margin-top:8px">${TN(best,tr(ME,best))} → ${TN(best,tr(ME,best)+1)}</h3>${bar4(tr(ME,best),1)}<p class="small muted">${prog(ME,best).filter(Boolean).length} of 2 steps done${queued(ME,best)?' · waiting for approval':''}</p><a href="#training"><button class="ghost">Open training</button></a></div>`:''}
+  ${nb?`<div class="card"><h2>Next badge</h2><div class="row">${badge(nb,ME)}<div class="grow"><b>${nb[0]}</b><div class="small muted">${nb[1]}</div></div></div></div>`:''}
+ </div></div>`;
+}
+function schedule(){
+ return `<div class="hero"><div><h1>Game-day shifts</h1><p>${sup()?'Every role belongs to a unit and needs a minimum tier. Lists show only crew who qualify.':'Claim open roles in your units. Higher tiers unlock bigger roles.'}</p></div></div><div class="ev">${S.events.map(e=>eventCard(e,false)).join('')}</div>`;
+}
+function setup(){
+ return `<div class="card"><h2>Leadership setup</h2><p class="small muted" style="margin-top:-6px">Lead is always one seat. Give any unit one or two Assistant Lead seats, and name them.</p>
+ ${PUK.map(u=>{const ss=seats(u);return `<div class="row"><div class="grow">${uchip(u,U[u].n)}<div class="small muted">${TN(u,3)} seats</div></div><div class="seg2" role="group" aria-label="${U[u].s} seats">${[1,2].map(n=>`<button class="${ss.length===n?'':'ghost'}" data-act="nseat" data-u="${u}" data-n="${n}">${n}</button>`).join('')}</div>${ss.length>1?`<div class="names">${ss.map((x,i)=>`<input id="sn-${u}-${i}" data-act="sname" data-u="${u}" data-i="${i}" value="${esc(x[1])}" aria-label="${U[u].s} seat ${i+1} name" maxlength="24">`).join('')}</div>`:''}</div>`}).join('')}
+ ${S.as==='dir'?`<div class="row"><div class="grow">${uchip('hoot','The Order of the Hoot')}<div class="small muted">Invite-only mascot crew, hidden from everyone outside it, the Assistant Director included</div></div><div class="seg2" role="group" aria-label="Order of the Hoot">${[['1','Active'],['','Dormant']].map(([v,n])=>`<button class="${!!v===S.hootOn?'':'ghost'}" data-act="hoot" data-on="${v}">${n}</button>`).join('')}</div></div>`:''}</div>`;
+}
+function unitBox(u){
+ const roles=Object.keys(R).filter(r=>R[r][0]===u),sec=U[u].secret;
+ const outs=P.filter(p=>!tr(p,u)&&!S.invites.includes(p));
+ return `<div class="${ucls(u)}" style="--u:${U[u].c}"><div class="evh"><h2>${U[u].n}</h2>${sec?OWL:''}</div>
+ ${sec?`<p class="small muted" style="margin-top:-6px">Invite only, with no student leads: ranks are earned, and only the Grand Owl sits above them. Invisible to anyone outside the Order. Mascot shifts still log Work Program hours.</p>`:''}
+ ${NL(u)?'<div class="tier"><div class="small muted">Grand Owl</div><div class="row"><b>You, the Director</b></div></div>':''}
+ ${[4,3,2,1].filter(t=>!(NL(u)&&t===4)).map(t=>{const ps=inTier(u,t);
+  if(t===3&&!NL(u))return seats(u).map(([sp,n])=>{const h=holder(u,sp);return `<div class="tier"><div class="small muted">${TN(u,3)}${seats(u).length>1?' · '+esc(n):''}</div>${h?`<div class="row">${whoH(h)}${sup()?`<button class="ghost" data-act="mklead" data-w="${h}" data-u="${u}">Make ${TN(u,4)}</button>`:''}</div>`:'<div class="row"><span class="chip warn">Open seat</span></div>'}</div>`}).join('');
+  return `<div class="tier"><div class="small muted">${TN(u,t)}${t<4?` · ${ps.length}`:''}</div>${ps.length?ps.map(p=>`<div class="row">${whoH(p)}${onDeck(p,u)?'<span class="chip ok">On deck</span>':''}</div>`).join(''):`<div class="small muted" style="padding:6px 0">${t===4?`Open: appoint from ${TN(u,3)}s`:'None'}</div>`}</div>`}).join('')}
+ <div class="small muted" style="margin-top:10px">Game-day roles: ${roles.map(r=>`${r} (${reqT(r)})`).join(', ')}</div>
+ ${sec&&S.as==='dir'?`<div class="row" style="margin-top:10px"><select id="hoot-inv" aria-label="Choose someone to tap">${outs.map(p=>`<option value="${p}">${CREW[p].n}</option>`).join('')}</select><button class="acc" data-act="summon"${outs.length?'':' disabled'}>Send summons</button></div>${S.invites.length?`<div class="small muted">Summons out: ${S.invites.map(first).join(', ')}</div>`:''}`:''}
+ ${!sup()&&!sec&&!tr(ME,u)?(queued(ME,u)?'<p><span class="chip warn">Join request sent</span></p>':`<p><button class="acc" data-act="join" data-u="${u}">Ask to join as Apprentice</button></p>`):''}
+ </div>`;
+}
+function units(){
+ return `<div class="hero"><div><h1>Units</h1><p>One shared crew. Each person holds a tier in every unit they join. One Lead per unit, with one or two Assistant Lead seats.</p></div></div>
+ ${sup()?setup():''}<div class="units">${VUK().map(unitBox).join('')}</div>`;
+}
+function unitCard(w,u){
+ const t=tr(w,u),p=prog(w,u),q=queued(w,u),x=U[u],cls=ucls(u),n=NL(u)?3:4;
+ const head=`<div class="evh"><h3>${x.n}</h3><span class="chip">${tname(w,u)}</span></div>`;
+ if(!t)return `<div class="${cls}" style="--u:${x.c}">${head}${bar4(0,1,n)}<p class="small muted">Not in this unit yet.${seats(u).length>1?` ${TN(u,3)} here has two seats: ${seats(u).map(s=>esc(s[1])).join(' and ')}.`:''}</p>${q?'<span class="chip warn">Join request sent</span>':`<button class="acc" data-act="join" data-u="${u}">Ask to join as Apprentice</button>`}</div>`;
+ if(t===4)return `<div class="${cls}" style="--u:${x.c}">${head}${bar4(4,0,n)}<p class="small muted">You lead this unit.</p></div>`;
+ if(t===3&&NL(u))return `<div class="${cls}" style="--u:${x.c}">${head}${bar4(3,0,n)}<p class="small muted">Highest rank. Only the Grand Owl sits above you.</p></div>`;
+ if(t===3)return `<div class="${cls}" style="--u:${x.c}">${head}${bar4(3,1,n)}<p class="small muted">${TN(u,4)} is appointed by the Director when the seat opens. Keep mentoring.</p></div>`;
+ const split=t===2&&!NL(u)&&seats(u).length>1,sp=t===2?seatOf(u,S.track[w+'.'+u]||''):'';
+ const tk2=split&&x.tracks&&x.tracks[sp];
+ const st=tk2?[tk2.learn,tk2.prac]:[x.learn[t-1],x.prac[t-1]];
+ const hold=t===2&&!NL(u)?holder(u,sp):null;
+ return `<div class="${cls}" style="--u:${x.c}">${head}${bar4(t,1,n)}
+ <p class="small muted" style="margin:0 0 6px">Next: <b style="color:inherit">${TN(u,t+1)}${split?', '+seatName(u,sp):''}</b>${hold?` · seat held by ${first(hold)}; approval puts you on deck`:''}${onDeck(w,u)?' · <span class="chip ok">On deck</span>':''}</p>
+ ${split?`<div class="seg2" role="group" aria-label="Seat">${seats(u).map(([k,nn])=>`<button class="${k===sp?'':'ghost'}" data-act="trk" data-u="${u}" data-s="${k}"${q?' disabled':''}>${esc(nn)}</button>`).join('')}</div>`:''}
+ ${['Learn: '+st[0],'Practice: '+st[1]].map((s,j)=>`<label class="step"><input type="checkbox" id="st-${u}-${j}" data-act="step" data-u="${u}" data-i="${j}"${p[j]?' checked':''}${q?' disabled':''}>${s}</label>`).join('')}
+ <div class="step"><span style="flex:1">Sign-off from ${NL(u)?'the Grand Owl':TN(u,4)+' or Director'}</span>${q?'<span class="chip warn">Waiting</span>':`<button data-act="ask" data-u="${u}" data-s="${sp}"${p[0]&&p[1]&&!onDeck(w,u)?'':' disabled'}>Request</button>`}</div></div>`;
+}
+function training(){
+ if(!sup())return `<div class="hero"><div><h1>My training</h1><p>Apprentice → Member → Assistant Lead → Lead. Finish both steps, then ask for a sign-off.</p></div></div><div class="tracks">${VUK().filter(u=>!U[u].secret||tr(ME,u)).map(u=>unitCard(ME,u)).join('')}</div>`;
+ return `<div class="hero"><div><h1>Tiers across units</h1><p>Approving a promotion unlocks that person for bigger game-day roles and request types right away.</p></div></div>
+ <div class="card"><div class="scroll"><table><thead><tr><th>Crew</th>${VUK().map(u=>`<th>${uchip(u)}</th>`).join('')}</tr></thead><tbody>${P.map(w=>`<tr><td>${whoH(w)}</td>${VUK().map(u=>{const t=tr(w,u);return `<td>${t?`<span class="tchip t${t}" style="--u:${U[u].c}">${tname(w,u)}</span>`:'<span class="muted">–</span>'}${queued(w,u)?' <span class="chip warn">pending</span>':''}</td>`}).join('')}</tr>`).join('')}</tbody></table></div></div>
+ <div class="cols"><div>${queueCard()}</div><div>${depth()}</div></div>`;
+}
+
+/* ---------- requests ---------- */
+const typeOpts=sel=>PUK.map(u=>`<optgroup label="${U[u].s}">${TYPES.filter(t=>t[1]===u).map(t=>`<option${t[0]===sel?' selected':''}>${t[0]}</option>`).join('')}</optgroup>`).join('');
+function formH(){
+ const co=isCoach();
+ return `<form id="reqForm" class="card form"><h2>Request coverage</h2>
+ <div class="grid2">
+  <label>From<select id="f-from"${co?' disabled':''}>${COACHES.map(c=>`<option${c[0]===(co?PERS.coach.n:'')?' selected':''}>${c[0]}</option>`).join('')}</select></label>
+  <label>Team<select id="f-sport">${SPORTS.map(s=>`<option${s===(co?"Women's basketball":'')?' selected':''}>${s}</option>`).join('')}</select></label>
+  <label>What kind of request?<select id="f-type">${typeOpts('Photo coverage')}</select></label>
+  <label>Needed by<select id="f-due">${[[1,'Tomorrow'],[2,'In 2 days'],[3,'In 3 days'],[7,'In a week'],[14,'In 2 weeks']].map(([v,n])=>`<option value="${v}"${v===3?' selected':''}>${n}</option>`).join('')}</select></label>
+ </div>
+ <label>Short title<input id="f-title" required maxlength="80" value="Team photo day before the conference opener"></label>
+ <label>Details<textarea id="f-det" rows="3">Full roster and coaches, in uniform, Thursday after practice.</textarea></label>
+ <label class="inline"><input type="checkbox" id="f-rush"> Rush (under 48 hours)</label>
+ <div class="evh" style="margin-top:8px"><span class="small muted">Routes to: <b id="f-route" style="color:var(--ink)">${U[TY['Photo coverage'][1]].s}</b></span><button class="acc" type="submit">Submit request</button></div></form>`;
+}
+function mailH(){
+ return `<form id="mailForm" class="card form"><h2>Email intake</h2><p class="small muted" style="margin-top:-6px">Coaches can also write to the requests inbox. Crew Hub reads the subject and body, then sets the type and division.</p>
+ <label>From<select id="m-from"${isCoach()?' disabled':''}>${COACHES.map(c=>`<option${c[0]===(isCoach()?PERS.coach.n:'Coach Luis Reyes')?' selected':''}>${c[0]}</option>`).join('')}</select></label>
+ <label>Subject<input id="m-subj" maxlength="80" value="Senior night photos?"></label>
+ <label>Message<textarea id="m-body" rows="3">Hi all, could someone grab photos of our seniors and their families before tip-off Saturday? Thanks!</textarea></label>
+ <div style="text-align:end;margin-top:8px"><button type="submit">Send email</button></div></form>`;
+}
+function slackH(){
+ return `<div class="card"><h2>Slack</h2><p class="small muted" style="margin-top:-6px">Preview of what the Crew Hub Slack app posts. Each division can have its own channel.</p>${S.slack.slice(0,8).map(m=>`<div class="msg"><div class="small"><b>${esc(m.ch)}</b> <span class="muted">· ${rel(m.t)}</span></div><div>${esc(m.a)}</div></div>`).join('')}</div>`;
+}
+const card=t=>`<button class="tk" data-act="open" data-id="${t.id}"><span class="k">${t.id} · ${esc(t.type)}</span><span class="t">${esc(t.title)}</span><span class="tags">${uchip(t.div)}${t.rush?'<span class="chip warn">Rush</span>':''}${t.rev?`<span class="chip">Rev ${t.rev}</span>`:''}</span><span class="small ${overdue(t)?'late':'muted'}">${dueTxt(t)}</span><span class="small">${t.w?whoH(t.w):'<span class="muted">Unassigned</span>'}</span></button>`;
+function requests(){
+ if(isCoach()){
+  const mine=S.tickets.filter(canSee).sort((a,b)=>b.created-a.created);
+  return `<div class="hero"><div><h1>Hi, Coach Whitfield</h1><p>Ask the sports information crew for coverage. You’ll get a ticket number and email updates.</p></div></div>
+  <div class="cols"><div>${formH()}${mailH()}</div><div class="card"><h2>My requests</h2>${mine.map(t=>`<button class="tkrow" data-act="open" data-id="${t.id}"><span class="grow"><span class="k">${t.id} · ${esc(t.type)}</span><b>${esc(t.title)}</b>${steps(t)}</span></button>`).join('')}</div></div>`;
+ }
+ const seen=S.tickets.filter(canSee);
+ const fs=[['all','All'],...(ME?[['mine','Mine']]:[]),['new','Needs assignment'],['late','Overdue'],...PUK.filter(u=>staff()||tr(ME,u)).map(u=>[u,U[u].s])];
+ const v=seen.filter(t=>filt==='all'||(filt==='mine'?t.w===ME:filt==='new'?t.st===0:filt==='late'?overdue(t):t.div===filt));
+ const cut=now()-14*DAY;
+ return `<div class="hero"><div><h1>Requests</h1><p>${staff()?'Every request in the department.':`Requests in your divisions${power(PUK.find(u=>tr(ME,u)>=3))?'. You can assign within the divisions you lead':''}.`} Completed tickets older than two weeks live in Reports.</p></div><button class="acc" data-act="newreq">New request</button></div>
+ ${showForm?formH():''}
+ <div class="filter scroll">${fs.map(f=>`<button class="${filt===f[0]?'':'ghost'}" data-act="filt" data-f="${f[0]}">${f[1]}</button>`).join('')}</div>
+ <div class="board">${ST.map((c,ci)=>{const ts=v.filter(t=>t.st===ci&&(ci<4||t.done>cut)).sort((a,b)=>(b.rush-a.rush)||(a.due-b.due));return `<div class="colm"><h3>${c}<span class="muted">${ts.length}</span></h3>${ts.map(card).join('')}</div>`}).join('')}</div>
+ <div class="cols" style="margin-top:20px"><div>${staff()?mailH():''}</div><div>${slackH()}</div></div>`;
+}
+const steps=t=>`<span class="steps">${ST.map((s,i)=>`<span class="${i<=t.st?'on':''}"><i></i>${s}</span>`).join('')}</span>`;
+function modal(){
+ const t=tk(openId);if(!t||!canSee(t))return '';
+ const co=isCoach(),acts=[];
+ if(!co){
+  if(t.st===1&&canWork(t))acts.push(`<button data-act="tstart">Start work</button>`);
+  if(t.st===2&&canWork(t))acts.push(`<button data-act="treview">Submit for review</button>`);
+  if(t.st===3&&canApprove(t))acts.push(`<button class="acc" data-act="tapprove">Approve and complete</button>`);
+  if(t.st===4&&staff())acts.push(`<button class="ghost" data-act="treopen">Reopen</button>`);
+  if(t.st<3&&ME&&t.w!==ME&&!canAssign(t)&&t.div&&tr(ME,t.div)>=minT(t)&&!t.vol.includes(ME))acts.push(`<button class="ghost" data-act="tvol">Volunteer</button>`);
+ }
+ const sg=!co&&t.st<4&&canAssign(t)?sugg(t):[];
+ return `<div class="modal" data-act="close"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="mt">
+ <div class="evh"><span class="k">${t.id} · ${esc(t.type)} · ${t.src==='email'?'by email':'web form'}</span><button class="ghost" data-act="close" aria-label="Close">Close</button></div>
+ <h2 id="mt">${esc(t.title)}</h2>
+ <div class="tags">${uchip(t.div)}${t.rush?'<span class="chip warn">Rush</span>':''}<span class="small ${overdue(t)?'late':'muted'}">${dueTxt(t)}</span></div>
+ ${steps(t)}
+ <div class="meta"><div><span class="muted small">Requested by</span>${esc(t.coach)} · ${esc(t.sport)}</div><div><span class="muted small">Submitted</span>${rel(t.created)}</div><div><span class="muted small">Assigned to</span>${t.w?whoH(t.w):'Nobody yet'}</div></div>
+ ${t.det?`<p>${esc(t.det)}</p>`:''}
+ ${staff()&&t.st<4?`<div class="grid2"><label>Division<select id="t-div" data-act="tdiv">${t.div?'':'<option value="">Needs division</option>'}${PUK.map(u=>`<option value="${u}"${u===t.div?' selected':''}>${U[u].s}</option>`).join('')}</select></label><label>Type<select id="t-type" data-act="ttype">${typeOpts(t.type)}</select></label></div><label class="inline"><input type="checkbox" id="t-rush" data-act="trush"${t.rush?' checked':''}> Rush</label>`:''}
+ ${acts.length?`<div class="acts">${acts.join('')}</div>`:''}
+ ${t.st===3&&canRevise(t)?`<div class="rev"><label>Revision note<textarea id="rev-note" rows="2" placeholder="What needs to change?"></textarea></label><button class="ghost" data-act="trevise">Request revision</button></div>`:''}
+ ${sg.length?`<h3 style="margin-top:16px">${t.w?'Reassign':'Assign'}: best matches</h3><p class="small muted" style="margin:4px 0">Qualified means ${TN(t.div,minT(t))} or above in ${U[t.div].s}. Ranked by tier, open tickets and shifts this week.</p>
+  ${sg.slice(0,4).map((s,i)=>`<div class="row"><div class="grow">${whoH(s.p)}<div class="small muted" style="margin-top:2px">${s.why.join(' · ')}</div></div>${s.p===t.w?'<span class="chip ok">Assigned</span>':`<button class="${i?'ghost':''}" data-act="tassign" data-w="${s.p}" data-rank="${i+1}">${i?'Assign':'Assign best match'}</button>`}</div>`).join('')}`:(!co&&t.st<4&&canAssign(t)&&t.div?`<p class="chip warn">No one qualifies yet for this request type.</p>`:'')}
+ ${co?'':`<h3 style="margin-top:16px">History</h3><ol class="log">${t.log.slice().reverse().map(l=>`<li><span class="small muted">${clock(l.t)} · ${rel(l.t)}</span>${esc(l.a)}</li>`).join('')}</ol>`}
+ </div></div>`;
+}
+
+/* ---------- reports ---------- */
+function hbars(rows,max,fmt){return rows.map(([lab,v,c])=>`<div class="hb"><span class="small">${lab}</span><span class="track"><i style="width:${max?v/max*100:0}%;background:${c||'var(--brand)'}"></i></span><b class="small">${fmt?fmt(v):v}</b></div>`).join('')}
+function reports(){
+ if(!canReports())return '<p>Reports are for the Director, Assistant Director and Leads.</p>';
+ const all=S.tickets.filter(t=>repDiv==='all'||t.div===repDiv),n=now(),m30=n-30*DAY;
+ const done=all.filter(t=>t.st===4&&t.done>m30),outst=all.filter(t=>t.st<4),late=outst.filter(overdue);
+ const avg=a=>a.length?a.reduce((s,t)=>s+(t.done-t.created),0)/a.length:0;
+ const days=ms=>(ms/DAY).toFixed(1)+' d';
+ const revRate=done.length?Math.round(done.filter(t=>t.rev).length/done.length*100):0;
+ const divs=PUK.filter(u=>repDiv==='all'||u===repDiv);
+ const vol=divs.map(u=>[U[u].s,done.filter(t=>t.div===u).length,U[u].c]);
+ const tat=divs.map(u=>[U[u].s,avg(done.filter(t=>t.div===u)),U[u].c]);
+ const ages=[['Under 1 day',0,1],['1–3 days',1,3],['3–7 days',3,7],['Over a week',7,999]].map(([l,a,b])=>[l,outst.filter(t=>{const d=(n-t.created)/DAY;return d>=a&&d<b}).length]);
+ const wk=[3,2,1,0].map(i=>{const a=n-(i+1)*7*DAY,b=n-i*7*DAY;return [i?`${i} week${i>1?'s':''} ago`:'This week',all.filter(t=>t.created>=a&&t.created<b).length,all.filter(t=>t.st===4&&t.done>=a&&t.done<b).length]});
+ const wmax=Math.max(1,...wk.flatMap(w=>[w[1],w[2]]));
+ const people=P.map(p=>[CREW[p].n,done.filter(t=>t.w===p).length]).filter(x=>x[1]).sort((a,b)=>b[1]-a[1]).slice(0,6);
+ const em=all.filter(t=>t.src==='email').length;
+ return `<div class="hero"><div><h1>Production report</h1><p>Last 30 days${repDiv==='all'?', all divisions':', '+U[repDiv].n}. Turnaround is submitted to approved.</p></div></div>
+ <div class="filter scroll">${[['all','All divisions'],...PUK.map(u=>[u,U[u].s])].map(f=>`<button class="${repDiv===f[0]?'':'ghost'}" data-act="rdiv" data-f="${f[0]}">${f[1]}</button>`).join('')}</div>
+ <div class="figs"><div class="fig"><div class="num">${done.length}</div><span>completed</span></div><div class="fig"><div class="num">${days(avg(done))}</div><span>average turnaround</span></div><div class="fig"><div class="num">${outst.length}</div><span>outstanding</span></div><div class="fig${late.length?' hot':''}"><div class="num">${late.length}</div><span>overdue</span></div><div class="fig"><div class="num">${revRate}%</div><span>needed a revision</span></div></div>
+ <div class="cols2">
+  <div class="card"><h2>Production volume by division</h2>${hbars(vol,Math.max(...vol.map(x=>x[1]),1))}</div>
+  <div class="card"><h2>Average turnaround</h2>${hbars(tat,Math.max(...tat.map(x=>x[1]),1),days)}</div>
+  <div class="card"><h2>Submitted vs completed, by week</h2>${wk.map(w=>`<div class="hb"><span class="small">${w[0]}</span><span class="track two"><i style="width:${w[1]/wmax*100}%;background:var(--mute)"></i><i style="width:${w[2]/wmax*100}%"></i></span><b class="small">${w[1]} / ${w[2]}</b></div>`).join('')}<p class="small muted">Grey: submitted · blue: completed</p></div>
+  <div class="card"><h2>Outstanding by age</h2>${hbars(ages,Math.max(...ages.map(x=>x[1]),1))}<p class="small muted">${em} of ${all.length} requests came in by email.</p></div>
+  <div class="card"><h2>Most completed</h2>${hbars(people,people.length?people[0][1]:1)}</div>
+  <div class="card"><h2>Outstanding requests</h2>${outst.sort((a,b)=>a.due-b.due).map(tkRow).join('')||'<p class="muted">None.</p>'}</div>
+ </div>
+ <div class="card"><h2>Who can do what</h2><div class="scroll"><table class="perm"><thead><tr><th>Permission</th><th>Director</th><th>Assistant Director</th><th>Lead</th><th>Assistant Lead</th><th>Crew Member</th><th>Coach</th></tr></thead><tbody>
+ ${[['Submit requests','Yes','Yes','Yes','Yes','Yes','Yes'],['See tickets','All','All','Their divisions','Their divisions','Their divisions','Their own'],['Assign and reassign','All','All','Their division','Their division','–','–'],['Move their own work forward','Yes','Yes','Yes','Yes','Yes','–'],['Request revisions','All','All','Their division','Their division','–','–'],['Approve and complete','All','All','Their division, not their own work','–','–','–'],['Change division, type, rush','Yes','Yes','–','–','–','–'],['Reports','Yes','Yes','Yes','–','–','–'],['Audit history','All','All','Their divisions','Their divisions','Their divisions','Status only'],...(S.as==='dir'?[['The Order of the Hoot','Yes','–','–','–','Members only','–']]:[])].map(r=>`<tr>${r.map((c,i)=>i?`<td>${c}</td>`:`<th>${c}</th>`).join('')}</tr>`).join('')}
+ </tbody></table></div></div>`;
+}
+function crew(){
+ return `<div class="hero"><div><h1>The crew</h1><p>${P.length} students in one shared pool · badges unlock from units, tiers, hours and finished requests</p></div></div>
+ <div class="crew">${P.map(w=>`<div class="card"><div class="evh">${whoH(w)}<span class="chip">${CREW[w].yr}</span></div>
+ <div class="figs" style="grid-template-columns:repeat(3,1fr);margin:12px 0"><div><div class="num" style="font-size:30px">${CREW[w].hrs}</div><span class="small muted">hours</span></div><div><div class="num" style="font-size:30px">${openLoad(w)}</div><span class="small muted">open tickets</span></div><div><div class="num" style="font-size:30px">${doneN(w)}</div><span class="small muted">requests done</span></div></div>
+ <div style="display:flex;gap:6px;flex-wrap:wrap">${VUK().filter(u=>tr(w,u)).sort((a,b)=>tr(w,b)-tr(w,a)).map(u=>`<span class="tchip t${tr(w,u)}" style="--u:${U[u].c}">${U[u].s} · ${tname(w,u)}</span>`).join('')}</div>
+ <div class="badges">${BADGES.map(b=>badge(b,w)).join('')}</div></div>`).join('')}</div>`;
+}
+const V={dashboard,schedule,units,training,requests,reports,crew};
+const views=()=>isCoach()?[['requests','My requests']]:[['dashboard','Dashboard'],['schedule','Shifts'],['units','Units'],['training','Training'],['requests','Requests'],...(canReports()?[['reports','Reports']]:[]),['crew','Crew']];
+const cur=()=>{const h=location.hash.slice(1),vs=views();return vs.some(v=>v[0]===h)?h:vs[0][0]};
+function render(){
+ ME=PERS[S.as].stu||null;
+ const v=cur(),f=document.activeElement&&document.activeElement.id;
+ $('asSel').innerHTML=Object.entries(PERS).map(([k,p])=>`<option value="${k}"${k===S.as?' selected':''}>${p.label}</option>`).join('');
+ $('nav').innerHTML=views().map(x=>`<a href="#${x[0]}" class="${x[0]===v?'on':''}"${x[0]===v?' aria-current="page"':''}>${x[1]}</a>`).join('');
+ $('main').innerHTML=V[v]()+(openId?modal():'');
+ if(openId&&$('mt')&&!$('main').querySelector('.sheet').contains(document.activeElement))$('main').querySelector('.sheet button[data-act=close]').focus();
+ else if(f&&$(f))$(f).focus();
+}
+const ev=id=>S.events.find(e=>e.id===id);
+const newBadge=(w,before)=>{const n=BADGES.find(b=>b[2](w)&&!before.includes(b[0]));return n?` New badge: ${n[0]}!`:''};
+function setSeats(u,n){
+ const ss=seats(u);if(ss.length===n)return true;
+ const hs=ss.map(x=>holder(u,x[0]));
+ if(n===2){const two=clone(U[u].pair||[['a','Seat 1'],['b','Seat 2']]);if(hs[0])S.spec[hs[0]+'.'+u]=two[0][0];S.seats[u]=two;return true}
+ if(hs[0]&&hs[1]){toast('Both seats are filled. Promote or move one person before going back to one seat.');return false}
+ const h=hs[0]||hs[1];S.seats[u]=[['','']];P.forEach(p=>delete S.spec[p+'.'+u]);S.queue.forEach(q=>{if(q.u===u)delete q.sp});
+ if(h)S.spec[h+'.'+u]='';return true;
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('[data-act]');if(!b||b.tagName==='SELECT'||b.tagName==='INPUT'||b.tagName==='TEXTAREA')return;
+ if(b.classList.contains('modal')&&e.target!==b)return;
+ const d=b.dataset,t=tk(openId);
+ switch(d.act){
+  case 'reset':S=makeSeed();filt='all';openId=null;toast('Demo reset');break;
+  case 'claim':{const x=ev(d.e);x.s[d.i][1]=ME;toast(`Claimed ${x.s[d.i][0]} for ${x.d}`);break}
+  case 'drop':{const x=ev(d.e);x.s[d.i][1]='';toast('Shift dropped. Your unit Lead has been notified.');break}
+  case 'approve':{const q=S.queue.splice(d.q,1)[0];const bf=earned(q.w);S.tier[q.w][q.u]++;delete S.prog[q.w+'.'+q.u];if(tr(q.w,q.u)===3&&!NL(q.u)){S.spec[q.w+'.'+q.u]=seatOf(q.u,q.sp||'');S.ready=S.ready.filter(x=>!(x.w===q.w&&x.u===q.u))}toast(`${first(q.w)} is now ${tname(q.w,q.u)} in ${U[q.u].s}.`+newBadge(q.w,bf));break}
+  case 'deny':{const q=S.queue.splice(d.q,1)[0];if(q.k==='up')S.prog[q.w+'.'+q.u]=[true,false];toast(`Sent back to ${first(q.w)} with a note`);break}
+  case 'deck':{const q=S.queue.splice(d.q,1)[0];S.ready.push({w:q.w,u:q.u,sp:q.sp||''});toast(`${first(q.w)} is on deck for the next open seat`);break}
+  case 'trk':S.track[ME+'.'+d.u]=d.s;break;
+  case 'ask':S.queue.push({w:ME,u:d.u,k:'up',sp:d.s});toast('Sign-off requested');break;
+  case 'join':S.queue.push({w:ME,u:d.u,k:'join'});toast(`Asked to join ${U[d.u].s}`);break;
+  case 'mklead':{const old=lead(d.u);const bf=earned(d.w);const sp=seatOf(d.u,spec(d.w,d.u));if(old){S.tier[old][d.u]=3;S.spec[old+'.'+d.u]=sp}delete S.spec[d.w+'.'+d.u];S.tier[d.w][d.u]=4;toast(`${first(d.w)} is now ${TN(d.u,4)} of ${U[d.u].s}.${old?` ${first(old)} moves to ${tname(old,d.u)}.`:''}`+newBadge(d.w,bf));break}
+  case 'nseat':if(!setSeats(d.u,+d.n))return;toast(`${U[d.u].s}: ${d.n} ${TN(d.u,3)} seat${d.n>1?'s':''}`);break;
+  case 'hoot':S.hootOn=!!d.on;toast(S.hootOn?'The Order stirs.':'The Order goes dormant. Its members and shifts are hidden.');break;
+  case 'summon':{const w=$('hoot-inv').value;if(!w)return;S.invites.push(w);toast(`A sealed message is on its way to ${first(w)}`);break}
+  case 'hootyes':S.invites=S.invites.filter(x=>x!==ME);S.tier[ME].hoot=1;toast('Welcome, Fledgling.');break;
+  case 'hootno':S.invites=S.invites.filter(x=>x!==ME);toast('The message burns away. Nothing happened.');break;
+  case 'filt':filt=d.f;break;
+  case 'rdiv':repDiv=d.f;break;
+  case 'newreq':showForm=!showForm;break;
+  case 'open':openId=d.id;break;
+  case 'close':openId=null;break;
+  case 'tassign':if(!t||!canAssign(t))return;assign(t,d.w,d.rank==='1'?' (best match)':` (match #${d.rank})`);toast(`${t.id} assigned to ${first(d.w)}. Slack DM sent.`);break;
+  case 'tstart':t.st=2;logT(t,`${actor()} started work`);toast(`${t.id} in progress`);break;
+  case 'treview':{t.st=3;logT(t,`${actor()} submitted for review`);const L=lead(t.div);if(L)slack('@'+nm(L),`${t.id} (${t.title}) is ready for review`);toast(`${t.id} sent for review. ${L?first(L)+' notified.':''}`);break}
+  case 'tapprove':{const bf=earned(t.w);t.st=4;t.done=now();S.done[t.w]=(S.done[t.w]||0)+1;logT(t,`Approved and completed by ${actor()}`);logT(t,`${t.coach} notified by email`);slack('#sid-requests',`${t.id} completed by ${nm(t.w)}: ${t.title}`);toast(`${t.id} completed. ${t.coach} notified.`+newBadge(t.w,bf));break}
+  case 'trevise':{const note=($('rev-note').value||'').trim();if(!note){toast('Add a note so they know what to change');return}t.st=2;t.rev++;logT(t,`Revision requested by ${actor()}: “${note}”`);slack('@'+nm(t.w),`Revision requested on ${t.id}: ${note}`);toast(`Sent back to ${first(t.w)} with your note`);break}
+  case 'treopen':t.st=2;t.done=0;logT(t,`Reopened by ${actor()}`);break;
+  case 'tvol':{t.vol.push(ME);logT(t,`${CREW[ME].n} volunteered`);const L=lead(t.div);if(L)slack('@'+nm(L),`${CREW[ME].n} volunteered for ${t.id}`);toast('Your Lead has been told you volunteered');break}
+  default:return;
+ }
+ save();render();
+});
+document.addEventListener('change',e=>{
+ const d=e.target.dataset,t=tk(openId);
+ if(e.target.id==='asSel'){S.as=e.target.value;filt='all';repDiv='all';openId=null;showForm=false;ME=PERS[S.as].stu||null;if(!views().some(v=>v[0]===location.hash.slice(1)))history.replaceState(null,'','#'+views()[0][0]);}
+ else if(e.target.id==='f-type'){$('f-route').textContent=U[TY[e.target.value][1]].s;return}
+ else if(d.act==='assign'){const x=ev(d.e);x.s[d.i][1]=e.target.value;toast(e.target.value?`${first(e.target.value)} assigned: ${x.s[d.i][0]}`:'Shift opened');}
+ else if(d.act==='step'){const k=ME+'.'+d.u;const p=S.prog[k]||[false,false];p[d.i]=e.target.checked;S.prog[k]=p;}
+ else if(d.act==='sname'){const v=e.target.value.trim();if(!v)return render();S.seats[d.u][d.i][1]=v;}
+ else if(d.act==='tdiv'&&t){if(!e.target.value)return;t.div=e.target.value;logT(t,`Division changed to ${U[t.div].s} by ${actor()}`);}
+ else if(d.act==='ttype'&&t){t.type=e.target.value;t.div=TY[t.type][1];logT(t,`Type changed to ${t.type} (${U[t.div].s}) by ${actor()}`);}
+ else if(d.act==='trush'&&t){t.rush=e.target.checked;logT(t,`${t.rush?'Marked':'Unmarked'} rush by ${actor()}`);}
+ else return;
+ save();render();
+});
+document.addEventListener('submit',e=>{
+ e.preventDefault();
+ if(e.target.id==='reqForm'){
+  const title=$('f-title').value.trim();if(!title){toast('Add a short title');return}
+  const t=newTicket({type:$('f-type').value,title,det:$('f-det').value.trim(),coach:$('f-from').value,sport:$('f-sport').value,src:'form',days:+$('f-due').value,rush:$('f-rush').checked});
+  showForm=false;openId=t.id;toast(`${t.id} created and routed to ${U[t.div].s}`);
+ } else if(e.target.id==='mailForm'){
+  const subj=$('m-subj').value.trim(),body=$('m-body').value.trim(),from=$('m-from').value;if(!subj&&!body)return;
+  const c=classify(subj+' '+body),low=(subj+' '+body).toLowerCase();
+  const sport=SPORTS.find(s=>low.includes(s.toLowerCase()))||(COACHES.find(x=>x[0]===from)||['',''])[1];
+  const t=newTicket({type:c.type,kw:c.kw,title:subj||body.slice(0,60),det:body,coach:from,sport,src:'email',days:3});
+  openId=t.id;toast(`Email received. ${t.id} ${t.div?'routed to '+U[t.div].s:'needs triage'}`);
+ } else return;
+ save();render();
+});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&openId){openId=null;render()}});
+addEventListener('hashchange',()=>{openId=null;render()});
+render();
+}
+</script>
+</body>
+</html>
