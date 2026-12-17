@@ -68,3 +68,4 @@ td.wrap{white-space:normal;min-width:160px}
 .outcome h3{margin:0 0 2px;font-size:16px}
 .scroll{position:relative}
 @media (max-width:480px){nav{padding-inline:8px;gap:2px}nav a{padding:12px 9px;font-size:15px}}
+.row.past{opacity:.55}

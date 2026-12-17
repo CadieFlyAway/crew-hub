@@ -119,12 +119,92 @@ export function canSeeHoursOf(a: Actor, personId: string, memberships: Membershi
   return memberships.some((m) => m.personId === personId && led.has(m.unitId));
 }
 
+export interface CalendarEvent {
+  id: string;
+  name: string;
+  starts: string;
+  ends: string;
+  kind: "break" | "closed" | "event" | "required";
+}
+
+export const CALENDAR_KIND: Record<CalendarEvent["kind"], string> = {
+  break: "Break (pauses pace)",
+  closed: "College closed (pauses pace)",
+  event: "Event",
+  required: "Required attendance",
+};
+
+export const pausesWork = (e: CalendarEvent) => e.kind === "break" || e.kind === "closed";
+
+/** Days from `from` to `to` inclusive that aren't in a paused range. */
+function workingDays(from: string, to: string, paused: { starts: string; ends: string }[]): number {
+  const a = dayNumber(from), b = dayNumber(to);
+  if (b < a) return 0;
+  let n = b - a + 1;
+  for (const p of paused) {
+    const lo = Math.max(a, dayNumber(p.starts)), hi = Math.min(b, dayNumber(p.ends));
+    if (hi >= lo) n -= hi - lo + 1;
+  }
+  return Math.max(0, n);
+}
+
+/** Merges overlapping ranges, so a closure inside a break isn't counted twice. */
+function merge(ranges: { starts: string; ends: string }[]) {
+  const sorted = [...ranges].sort((x, y) => x.starts.localeCompare(y.starts));
+  const out: { starts: string; ends: string }[] = [];
+  for (const r of sorted) {
+    const last = out[out.length - 1];
+    if (last && dayNumber(r.starts) <= dayNumber(last.ends) + 1) {
+      if (r.ends > last.ends) last.ends = r.ends;
+    } else out.push({ ...r });
+  }
+  return out;
+}
+
+const short = (d: string) =>
+  new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+
+/** "Sat, Oct 9 – Sun, Oct 17", or one day. */
+export const rangeText = (starts: string, ends: string) =>
+  starts === ends ? short(starts) : `${short(starts)} – ${short(ends)}`;
+
+/**
+ * Calendar dates and semester starts and ends in the next `days` days,
+ * including anything already under way.
+ */
+export function upcoming(args: { semesters: Semester[]; events: CalendarEvent[]; today: string; days: number }) {
+  const { semesters, events, today, days } = args;
+  const until = new Date(Date.parse(today + "T00:00:00Z") + days * 86_400_000).toISOString().slice(0, 10);
+  const items = [
+    ...events.map((e) => ({ id: e.id, name: e.name, starts: e.starts, ends: e.ends })),
+    ...semesters.flatMap((s) => [
+      { id: s.id + "-start", name: `${s.name}: first day of work`, starts: s.starts, ends: s.starts },
+      { id: s.id + "-end", name: `${s.name}: last day of work`, starts: s.ends, ends: s.ends },
+    ]),
+  ];
+  // Between semesters, the next first day of work always shows.
+  const nextStart = semesterOn(semesters, today) ? null : semesters.filter((s) => s.starts > today).sort((a, b) => a.starts.localeCompare(b.starts))[0];
+  return items
+    .filter((i) => (i.ends >= today && i.starts <= until) || i.id === `${nextStart?.id}-start`)
+    .sort((a, b) => a.starts.localeCompare(b.starts))
+    .map((i) => ({ id: i.id, name: i.name, when: rangeText(i.starts, i.ends) }));
+}
+
+export function checkCalendarEvent(e: Omit<CalendarEvent, "id">): Check {
+  if (!e.name.trim()) return { ok: false, reason: "Name the date." };
+  if (!isDate(e.starts) || !isDate(e.ends)) return { ok: false, reason: "Use real dates." };
+  if (e.ends < e.starts) return { ok: false, reason: "The last day can’t be before the first." };
+  if (dayNumber(e.ends) - dayNumber(e.starts) > 30) return { ok: false, reason: "That’s longer than a break." };
+  if (!(e.kind in CALENDAR_KIND)) return { ok: false, reason: "Choose a kind." };
+  return { ok: true };
+}
+
 export type PaceStatus = "done" | "on_pace" | "behind" | "not_started";
 
 /**
  * Where someone stands against their target. Expected hours grow evenly
- * from the first to the last day of the semester. "Behind" means more than
- * one week's worth short, counting pending hours.
+ * across the semester's working days; breaks and closures pause them.
+ * "Behind" means more than one week's worth short, counting pending hours.
  */
 export function pace(args: {
   semester: Semester;
@@ -132,10 +212,13 @@ export function pace(args: {
   targetMinutes: number;
   approved: number;
   pending: number;
+  events?: CalendarEvent[];
 }) {
-  const { semester, today, targetMinutes, approved, pending } = args;
-  const total = dayNumber(semester.ends) - dayNumber(semester.starts) + 1;
-  const elapsed = Math.min(total, Math.max(0, dayNumber(today) - dayNumber(semester.starts) + 1));
+  const { semester, today, targetMinutes, approved, pending, events = [] } = args;
+  const paused = merge(events.filter(pausesWork));
+  const total = Math.max(1, workingDays(semester.starts, semester.ends, paused));
+  const end = today < semester.ends ? today : semester.ends;
+  const elapsed = today < semester.starts ? 0 : workingDays(semester.starts, end, paused);
   const expected = Math.round((targetMinutes * elapsed) / total);
   const week = (targetMinutes * 7) / total;
   const logged = approved + pending;

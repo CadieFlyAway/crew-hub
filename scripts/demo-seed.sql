@@ -22,9 +22,17 @@ INSERT INTO memberships (person_id, unit_id, tier, seat_id) VALUES
   ('p-eli',    'video',  2, NULL),
   ('p-priya',  'hoot',   1, NULL);
 
--- A semester that is always seven weeks in, whenever the demo is loaded.
+-- A semester that is always seven weeks in, whenever the demo is loaded. It
+-- replaces any real semester it overlaps, in the local database only.
+DELETE FROM semesters WHERE starts <= date('now', '+56 days') AND ends >= date('now', '-48 days');
 INSERT INTO semesters (id, name, starts, ends) VALUES
   ('sem-demo', 'Demo semester', date('now', '-48 days'), date('now', '+56 days'));
+
+-- A break that has passed and two dates coming up.
+INSERT INTO calendar_events (id, name, starts, ends, kind) VALUES
+  ('cal-demo-break', 'Demo break', date('now', '-25 days'), date('now', '-21 days'), 'break'),
+  ('cal-demo-home',  'Homecoming', date('now', '+9 days'),  date('now', '+11 days'), 'event'),
+  ('cal-demo-show',  'Showcase (attendance required)', date('now', '+20 days'), date('now', '+20 days'), 'required');
 
 -- Some hours: Priya is on pace, Nia is behind, a few wait for approval.
 INSERT INTO hour_entries (id, person_id, unit_id, date, minutes, note, status, approved_by) VALUES

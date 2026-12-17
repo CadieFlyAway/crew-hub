@@ -10,6 +10,7 @@ import {
   parseHours,
   semesterOn,
   targetsFor,
+  upcoming,
 } from "../app/lib/hours";
 import { ad, coach, director, jordan, m, maya, priya, rosa, U, UNITS } from "./fixtures";
 
@@ -123,5 +124,49 @@ describe("editing outcomes", () => {
     expect(canEditOutcomes(maya, U.stats)).toBe(true);
     expect(canEditOutcomes(maya, U.design)).toBe(false);
     expect(canEditOutcomes(ad, U.hoot)).toBe(false);
+  });
+});
+
+describe("pace with breaks", () => {
+  const ev = (starts: string, ends: string, kind: "break" | "closed" | "event" | "required") =>
+    ({ id: starts, name: kind, starts, ends, kind });
+  // Fall 2027 from the college calendar.
+  const events = [
+    ev("2027-09-06", "2027-09-06", "closed"),
+    ev("2027-10-01", "2027-10-03", "event"),
+    ev("2027-10-09", "2027-10-17", "break"),
+    ev("2027-11-11", "2027-11-11", "closed"),
+    ev("2027-11-24", "2027-11-26", "closed"),
+  ];
+  const sem = { id: "f27", name: "Fall 2027", starts: "2027-08-25", ends: "2027-12-14" };
+  const p = (today: string, approved = 0) =>
+    pace({ semester: sem, today, targetMinutes: 150 * 60, approved, pending: 0, events });
+  it("expected hours stand still over Fall Break", () =>
+    expect(p("2027-10-17").expected).toBe(p("2027-10-08").expected));
+  it("events don't pause pace", () => expect(p("2027-10-03").expected).toBeGreaterThan(p("2027-09-30").expected));
+  it("reaches the full target on the last day of work", () => expect(p("2027-12-14").expected).toBe(150 * 60));
+  it("someone on pace before break is still on pace after it", () => {
+    const before = p("2027-10-08").expected;
+    expect(p("2027-10-17", before).status).toBe("on_pace");
+  });
+  it("overlapping breaks aren't counted twice", () => {
+    const doubled = pace({ semester: sem, today: "2027-10-20", targetMinutes: 9000, approved: 0, pending: 0, events: [...events, ev("2027-10-10", "2027-10-12", "closed")] });
+    expect(doubled.expected).toBe(p("2027-10-20").expected);
+  });
+});
+
+describe("coming up", () => {
+  const sems = [
+    { id: "s27", name: "Spring 2027", starts: "2027-01-19", ends: "2027-05-05" },
+    { id: "f27", name: "Fall 2027", starts: "2027-08-25", ends: "2027-12-14" },
+  ];
+  const events = [{ id: "sb", name: "Spring Break", starts: "2027-03-06", ends: "2027-03-14", kind: "break" as const }];
+  it("between semesters, shows when work starts even if weeks away", () => {
+    const u = upcoming({ semesters: sems, events, today: "2026-12-17", days: 28 });
+    expect(u.map((i) => i.name)).toEqual(["Spring 2027: first day of work"]);
+  });
+  it("during a semester, shows only the next few weeks, including a break under way", () => {
+    const u = upcoming({ semesters: sems, events, today: "2027-03-10", days: 28 });
+    expect(u.map((i) => i.name)).toEqual(["Spring Break"]);
   });
 });

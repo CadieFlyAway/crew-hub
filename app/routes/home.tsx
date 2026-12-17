@@ -1,7 +1,7 @@
 import { actorContext, cloudflareContext } from "~/context";
 import { eq } from "drizzle-orm";
 import * as schema from "~/db/schema";
-import { db, hourTotals, loadOrg } from "~/lib/data.server";
+import { db, hourTotals, loadCalendar, loadOrg } from "~/lib/data.server";
 import {
   canApproveHours,
   CLASS_YEARS,
@@ -12,6 +12,7 @@ import {
   pace,
   PACE_LABEL,
   semesterOn,
+  upcoming,
   YEAR_FOCUS,
 } from "~/lib/hours";
 import { canSeeUnit, isStaff, ROLE_LABEL, roleOf } from "~/lib/permissions";
@@ -22,9 +23,9 @@ export async function loader({ context }: Route.LoaderArgs) {
   const a = context.get(actorContext);
   const { env } = context.get(cloudflareContext);
   const d = db(env);
-  const [org, semesters, pendingRows] = await Promise.all([
+  const [org, { semesters, events }, pendingRows] = await Promise.all([
     loadOrg(d),
-    d.select().from(schema.semesters).all(),
+    loadCalendar(d),
     d.select({ personId: schema.hourEntries.personId, unitId: schema.hourEntries.unitId })
       .from(schema.hourEntries).where(eq(schema.hourEntries.status, "pending")).all(),
   ]);
@@ -35,9 +36,10 @@ export async function loader({ context }: Route.LoaderArgs) {
   if (isCrew(a) && sem && me) {
     const target = me.hoursTarget ?? DEFAULT_TARGET;
     const t = (await hourTotals(d, sem.starts, sem.ends)).get(a.id) ?? { approved: 0, pending: 0 };
-    const p = pace({ semester: sem, today, targetMinutes: target * 60, ...t });
+    const p = pace({ semester: sem, today, targetMinutes: target * 60, ...t, events });
     hours = { semester: sem.name, target, approved: hoursText(t.approved), status: PACE_LABEL[p.status], behind: p.status === "behind" };
   }
+  const comingUp = upcoming({ semesters, events, today, days: 28 });
   const toApprove = pendingRows.filter((e) => {
     const u = org.units.find((x) => x.id === e.unitId);
     return u && canApproveHours(a, e, u);
@@ -58,6 +60,7 @@ export async function loader({ context }: Route.LoaderArgs) {
     year: me?.classYear ? `${CLASS_YEARS[me.classYear]} · ${YEAR_FOCUS[me.classYear]}` : null,
     hours,
     toApprove,
+    comingUp,
     mine,
     staff: isStaff(a)
       ? {
@@ -98,6 +101,17 @@ export default function Home({ loaderData: d }: Route.ComponentProps) {
               <span className="muted">hour entries waiting for your approval</span>
             </a>
           )}
+        </div>
+      )}
+      {d.comingUp.length > 0 && (
+        <div className="card">
+          <h2>Coming up</h2>
+          {d.comingUp.map((c) => (
+            <div className="row" key={c.id}>
+              <span className="grow">{c.name}</span>
+              <span className="muted">{c.when}</span>
+            </div>
+          ))}
         </div>
       )}
       {d.staff && (

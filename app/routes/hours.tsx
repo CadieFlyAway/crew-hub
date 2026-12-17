@@ -2,10 +2,13 @@ import { Form, useActionData, useNavigation } from "react-router";
 import { and, asc, desc, eq, gte, lte } from "drizzle-orm";
 import { actorContext, cloudflareContext } from "~/context";
 import * as schema from "~/db/schema";
-import { db, hourTotals, loadOrg, runBatch } from "~/lib/data.server";
+import { db, hourTotals, loadCalendar, loadOrg, runBatch } from "~/lib/data.server";
 import { done, refuse, str } from "~/lib/forms.server";
 import {
+  CALENDAR_KIND,
+  type CalendarEvent,
   canApproveHours,
+  checkCalendarEvent,
   canSeeHoursOf,
   checkHourEntry,
   checkSemester,
@@ -17,6 +20,7 @@ import {
   pace,
   PACE_LABEL,
   parseHours,
+  rangeText,
   semesterOn,
   type Semester,
 } from "~/lib/hours";
@@ -32,12 +36,17 @@ export async function loader({ context }: Route.LoaderArgs) {
   if (!isCrew(a) && !isStaff(a)) throw new Response("Not found", { status: 404 });
   const { env } = context.get(cloudflareContext);
   const d = db(env);
-  const [org, semesters] = await Promise.all([
-    loadOrg(d),
-    d.select().from(schema.semesters).orderBy(desc(schema.semesters.starts)).all(),
-  ]);
+  const [org, { semesters, events }] = await Promise.all([loadOrg(d), loadCalendar(d)]);
   const today = collegeToday();
   const sem = semesterOn(semesters, today);
+  const next = semesters.find((s) => s.starts > today) ?? null;
+  // The calendar shown: this semester's, or the next one's between semesters.
+  const shown = sem ?? next;
+  const calendar = shown
+    ? events
+        .filter((e) => e.ends >= shown.starts && e.starts <= shown.ends)
+        .map((e) => ({ id: e.id, name: e.name, when: rangeText(e.starts, e.ends), kind: CALENDAR_KIND[e.kind], past: e.ends < today, pauses: e.kind === "break" || e.kind === "closed" }))
+    : [];
   const unitOf = (id: string) => org.units.find((u) => u.id === id);
   const personOf = (id: string) => org.people.find((p) => p.id === id);
   // A hidden unit's name is shown only to those who may see that unit.
@@ -57,7 +66,7 @@ export async function loader({ context }: Route.LoaderArgs) {
     const totals = await hourTotals(d, sem.starts, sem.ends);
     const summarize = (personId: string, target: number) => {
       const t = totals.get(personId) ?? { approved: 0, pending: 0 };
-      const p = pace({ semester: sem, today, targetMinutes: target * 60, ...t });
+      const p = pace({ semester: sem, today, targetMinutes: target * 60, ...t, events });
       return { ...t, ...p };
     };
 
@@ -145,7 +154,12 @@ export async function loader({ context }: Route.LoaderArgs) {
     queue,
     progress,
     staff: isStaff(a),
-    semesters: isStaff(a) ? semesters : [],
+    next: !sem && next ? { name: next.name, starts: rangeText(next.starts, next.starts) } : null,
+    calendar: shown ? { name: shown.name, when: rangeText(shown.starts, shown.ends), items: calendar } : null,
+    kinds: CALENDAR_KIND,
+    semesters: isStaff(a)
+      ? semesters.filter((s) => s.ends >= today).map((s) => ({ id: s.id, name: s.name, when: rangeText(s.starts, s.ends) }))
+      : [],
   };
 }
 
@@ -235,6 +249,28 @@ export async function action({ request, context }: Route.ActionArgs) {
     return done(`Approved ${mineToApprove.length} entries.`);
   }
 
+  if (intent === "addDate" || intent === "removeDate") {
+    if (!isStaff(a)) return refuse("Staff only.", 403);
+    if (intent === "removeDate") {
+      const e = await d.select().from(schema.calendarEvents).where(eq(schema.calendarEvents.id, str(f, "id"))).get();
+      if (!e) return refuse("Not found.", 404);
+      await runBatch(d, [
+        d.delete(schema.calendarEvents).where(eq(schema.calendarEvents.id, e.id)),
+        d.insert(schema.auditLog).values({ actorId: a.id, action: "calendar_removed", subjectType: "calendar", subjectId: e.id, detail: { ...e } }),
+      ]);
+      return done(`Removed ${e.name}.`);
+    }
+    const e = { name: str(f, "name", 80), starts: str(f, "starts", 10), ends: str(f, "ends", 10) || str(f, "starts", 10), kind: str(f, "kind") as CalendarEvent["kind"] };
+    const c = checkCalendarEvent(e);
+    if (!c.ok) return refuse(c.reason);
+    const id = crypto.randomUUID();
+    await runBatch(d, [
+      d.insert(schema.calendarEvents).values({ id, ...e }),
+      d.insert(schema.auditLog).values({ actorId: a.id, action: "calendar_added", subjectType: "calendar", subjectId: id, detail: e }),
+    ]);
+    return done(`Added ${e.name}.`);
+  }
+
   if (intent === "semester") {
     if (!isStaff(a)) return refuse("Staff only.", 403);
     const s = { name: str(f, "name", 40), starts: str(f, "starts", 10), ends: str(f, "ends", 10) };
@@ -264,7 +300,9 @@ export default function Hours({ loaderData: d }: Route.ComponentProps) {
       {r && <p className={`notice${r.ok ? " ok" : ""}`} role="status">{r.ok ? r.message : r.reason}</p>}
       {!d.semester && (
         <p className="notice">
-          No semester covers today.{d.staff ? " Add the semester’s dates below." : " Hours open once staff add this semester’s dates."}
+          {d.next
+            ? `Between semesters. ${d.next.name} work starts ${d.next.starts}.`
+            : `No semester covers today.${d.staff ? " Add the semester’s dates below." : " Hours open once staff add the next semester’s dates."}`}
         </p>
       )}
 
@@ -378,19 +416,59 @@ export default function Hours({ loaderData: d }: Route.ComponentProps) {
         </div>
       )}
 
+      {d.calendar && (
+        <div className="card">
+          <h2>{d.calendar.name} calendar</h2>
+          <p className="small muted">Work runs {d.calendar.when}. Breaks and closures pause hour pace, so nobody falls behind over a break.</p>
+          {d.calendar.items.map((c) => (
+            <div className={`row${c.past ? " past" : ""}`} key={c.id}>
+              <span className="grow">{c.name}</span>
+              <span className="muted">{c.when}</span>
+              {c.pauses && <span className="chip">Pauses pace</span>}
+              {d.staff && (
+                <Form method="post">
+                  <input type="hidden" name="intent" value="removeDate" />
+                  <input type="hidden" name="id" value={c.id} />
+                  <button type="submit" className="ghost" disabled={busy} aria-label={`Remove ${c.name}`}>Remove</button>
+                </Form>
+              )}
+            </div>
+          ))}
+          {d.staff && (
+            <details>
+              <summary>Add a date</summary>
+              <Form method="post" className="inline">
+                <input type="hidden" name="intent" value="addDate" />
+                <label>Name<input name="name" required maxLength={80} placeholder="Snow day" /></label>
+                <label>First day<input type="date" name="starts" required /></label>
+                <label>Last day<input type="date" name="ends" /></label>
+                <label>Kind
+                  <select name="kind">{Object.entries(d.kinds).map(([k, label]) => <option key={k} value={k}>{label}</option>)}</select>
+                </label>
+                <button type="submit" disabled={busy}>Add</button>
+              </Form>
+            </details>
+          )}
+        </div>
+      )}
+
       {d.staff && (
         <div className="card">
           <h2>Semesters</h2>
+          <p className="small muted">From the college’s academic calendar: first day of classes to the last day of semester and work.</p>
           {d.semesters.map((s) => (
-            <div className="row" key={s.id}><span className="grow">{s.name}</span><span className="muted">{fmt(s.starts)} – {fmt(s.ends)}, {s.ends.slice(0, 4)}</span></div>
+            <div className="row" key={s.id}><span className="grow">{s.name}</span><span className="muted">{s.when}</span></div>
           ))}
-          <Form method="post" className="inline">
-            <input type="hidden" name="intent" value="semester" />
-            <label>Name<input name="name" required maxLength={40} placeholder="Spring 2027" /></label>
-            <label>First day<input type="date" name="starts" required /></label>
-            <label>Last day<input type="date" name="ends" required /></label>
-            <button type="submit" disabled={busy}>Add semester</button>
-          </Form>
+          <details>
+            <summary>Add a semester</summary>
+            <Form method="post" className="inline">
+              <input type="hidden" name="intent" value="semester" />
+              <label>Name<input name="name" required maxLength={40} placeholder="Fall 2028" /></label>
+              <label>First day<input type="date" name="starts" required /></label>
+              <label>Last day<input type="date" name="ends" required /></label>
+              <button type="submit" disabled={busy}>Add semester</button>
+            </Form>
+          </details>
         </div>
       )}
     </>

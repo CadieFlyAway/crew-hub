@@ -137,3 +137,12 @@ export async function hourTotals(d: DB, starts: string, ends: string) {
   }
   return totals;
 }
+
+/** Semesters and calendar dates, oldest first. */
+export async function loadCalendar(d: DB) {
+  const [semesters, events] = await Promise.all([
+    d.select().from(schema.semesters).orderBy(asc(schema.semesters.starts)).all(),
+    d.select().from(schema.calendarEvents).orderBy(asc(schema.calendarEvents.starts)).all(),
+  ]);
+  return { semesters, events };
+}

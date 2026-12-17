@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { actorContext, cloudflareContext } from "~/context";
 import * as schema from "~/db/schema";
 import { endAllSessions } from "~/lib/auth/session.server";
-import { auditFor, db, hourTotals, loadOrg, membershipWrites, runBatch } from "~/lib/data.server";
+import { auditFor, db, hourTotals, loadCalendar, loadOrg, membershipWrites, runBatch } from "~/lib/data.server";
 import { done, refuse, str } from "~/lib/forms.server";
 import { assertSameOrigin } from "~/lib/http.server";
 import { canChangeTier, canManagePeople, canSeeUnit, isDirector, ROLE_LABEL, roleOf } from "~/lib/permissions";
@@ -63,14 +63,14 @@ export async function loader({ params, context }: Route.LoaderArgs) {
       };
     });
 
-  const semesters = crew ? await d.select().from(schema.semesters).all() : [];
+  const { semesters, events } = crew ? await loadCalendar(d) : { semesters: [], events: [] };
   const today = collegeToday();
   const sem = semesterOn(semesters, today);
   let hours = null;
   if (crew && sem) {
     const target = p.hoursTarget ?? DEFAULT_TARGET;
     const t = (await hourTotals(d, sem.starts, sem.ends)).get(p.id) ?? { approved: 0, pending: 0 };
-    const s = pace({ semester: sem, today, targetMinutes: target * 60, ...t });
+    const s = pace({ semester: sem, today, targetMinutes: target * 60, ...t, events });
     hours = {
       semester: sem.name,
       target,

@@ -28,7 +28,12 @@ These follow the college's Work Program.
 
 - **Hours.** Every crew member owes 150 hours a semester. Juniors and seniors can take 180 or 240. Staff set each person's class year and target on their page.
 - **Logging and approval.** Crew log their hours on **Hours**. Entries count once approved, by staff or by the Lead of the unit the work was for. Nobody approves their own hours, and hours for the Order are approved by the Director only.
-- **Pace.** Hours shows each person's pace against their target: *on pace*, *behind* (more than a week's worth short), or *target met*. The expected hours grow evenly across the semester's dates, which staff enter on the same page.
+- **Pace.** Hours shows each person's pace against their target: *on pace*, *behind* (more than a week's worth short), or *target met*. The expected hours grow evenly across the semester's working days.
+- **Academic calendar.** Semesters through Spring 2028 come preloaded from the college's academic calendar, running from the first day of classes to the "Last Day of Semester and Work."
+  - Fall Break, Spring Break and college-closed days pause pace, so nobody falls behind over a break.
+  - Homecoming, Work Day, the Winter Showcase and the Spring Capstone Carnival show as dates, and the last two are marked attendance required.
+  - Staff add later semesters, snow days and other dates on **Hours**.
+  - The dashboard lists what's coming up in the next four weeks, and between semesters it says when work starts again.
 - **Learning outcomes.** **Outcomes** lists the college's five Common Learning Outcomes in its own words, plus each unit's goals. Evaluations and training will be built on these.
 - **Class year.** Crew Hub shows each person's class year with the college's focus for it: the basics, exercising skills, becoming a crew leader, training new crew members.
 
@@ -43,7 +48,7 @@ These follow the college's Work Program.
 | Assistant Lead changes, Make Lead, seats | ✓ | ✓ | | | | |
 | Log own hours | | | ✓ | ✓ | ✓ | |
 | Approve hours | ✓ | ✓ (not the Order) | own unit | | | |
-| Set class year and hours target, semester dates | ✓ | ✓ | | | | |
+| Set class year and hours target, semester and calendar dates | ✓ | ✓ | | | | |
 | Edit unit goals | ✓ | ✓ | own unit | | | |
 | Edit the Common Learning Outcomes | ✓ | | | | | |
 | Anything in the Order | ✓ | | | | | |
@@ -80,7 +85,7 @@ npm run db:demo:local      # optional: sample people on example.edu
 npm run dev                # http://localhost:5173
 ```
 
-The demo data includes a semester that is always seven weeks in, some logged hours (one person on pace, one behind, a few waiting for approval) and example unit goals.
+The demo data includes a semester that is always seven weeks in (it replaces any real semester it overlaps, locally only), a past break, two upcoming dates, some logged hours (one person on pace, one behind, a few waiting for approval) and example unit goals.
 
 Locally, the sign-in page has a test form. Enter any added person's email, such as `director@example.edu`, `ad@example.edu`, `maya@example.edu` (a Lead), `priya@example.edu` (an Order member) or `coach@example.edu`. The form works only under `npm run dev` on localhost.
 
@@ -113,7 +118,7 @@ npm run build
 5. **Deploy.** Run `npm run deploy`.
    - Sign in with `DIRECTOR_EMAIL` first: that sign-in creates the Director account. It works only while no Director exists.
    - Then add everyone else on **People**. Only people you've added can sign in.
-   - Add the semester's first and last days on **Hours**, so pace can be worked out.
+   - Semesters through Spring 2028 are already loaded. Add later ones on **Hours** when the college publishes them.
 
 **Note for IT:** Crew Hub stores student names, college emails, class years, crew roles and work hours in Cloudflare D1. Check this against the college's data policies before real students are added.
 

@@ -126,6 +126,23 @@ export const semesters = sqliteTable("semesters", {
 });
 
 /**
+ * Dates from the college's academic calendar. Breaks and closures pause
+ * hour pace; events and required events are shown but don't pause it.
+ */
+export const calendarEvents = sqliteTable(
+  "calendar_events",
+  {
+    id: text("id").primaryKey(),
+    name: text("name").notNull(),
+    /** YYYY-MM-DD; ends equals starts for a single day. */
+    starts: text("starts").notNull(),
+    ends: text("ends").notNull(),
+    kind: text("kind", { enum: ["break", "closed", "event", "required"] }).notNull(),
+  },
+  (t) => [index("calendar_starts").on(t.starts)],
+);
+
+/**
  * Work hours a crew member logs. Pending until approved by staff, or by the
  * Lead of the unit the work was for.
  */
