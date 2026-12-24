@@ -7,6 +7,8 @@ import type { Route } from "./+types/auth.google.callback";
 
 export async function loader({ request, context }: Route.LoaderArgs) {
   const { env } = context.get(cloudflareContext);
+  // The public demo has no Google sign-in.
+  if (env.DEMO_MODE === "1") throw redirect("/login");
   const url = new URL(request.url);
   const clear = cookie(request, "ch_oauth", "", { maxAge: 0, path: "/auth" });
   const fail = (code: string) => redirect(`/login?error=${code}`, { headers: { "Set-Cookie": clear } });

@@ -219,7 +219,8 @@ export function pace(args: {
   const total = Math.max(1, workingDays(semester.starts, semester.ends, paused));
   const end = today < semester.ends ? today : semester.ends;
   const elapsed = today < semester.starts ? 0 : workingDays(semester.starts, end, paused);
-  const expected = Math.round((targetMinutes * elapsed) / total);
+  // Rounded to the quarter hour, as hours are logged.
+  const expected = Math.round((targetMinutes * elapsed) / total / 15) * 15;
   const week = (targetMinutes * 7) / total;
   const logged = approved + pending;
   const status: PaceStatus =

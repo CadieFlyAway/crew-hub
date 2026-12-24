@@ -2,6 +2,10 @@ import { Form, redirect } from "react-router";
 import { cloudflareContext } from "~/context";
 import { getActor } from "~/lib/auth/session.server";
 import { isLocalhost } from "~/lib/http.server";
+import { db } from "~/lib/data.server";
+import { ensureDemo, isDemo, PERSONAS } from "~/lib/demo.server";
+import * as schema from "~/db/schema";
+import { inArray } from "drizzle-orm";
 import type { Route } from "./+types/login";
 
 const ERRORS: Record<string, string> = {
@@ -15,8 +19,28 @@ const ERRORS: Record<string, string> = {
 export async function loader({ request, context }: Route.LoaderArgs) {
   const { env } = context.get(cloudflareContext);
   if (await getActor(env, request)) throw redirect("/");
-  const code = new URL(request.url).searchParams.get("error") ?? "";
+  const params = new URL(request.url).searchParams;
+  const code = params.get("error") ?? "";
+  if (isDemo(env)) {
+    const d = db(env);
+    await ensureDemo(d);
+    const names = await d
+      .select({ id: schema.people.id, name: schema.people.name })
+      .from(schema.people)
+      .where(inArray(schema.people.id, PERSONAS.map((p) => p.id)))
+      .all();
+    return {
+      error: null,
+      devLogin: false,
+      domain: env.ALLOWED_DOMAIN,
+      demo: {
+        reset: params.get("reset") === "1",
+        personas: PERSONAS.map((p) => ({ ...p, name: names.find((n) => n.id === p.id)?.name ?? p.role })),
+      },
+    };
+  }
   return {
+    demo: null,
     error: ERRORS[code] ?? null,
     devLogin: env.DEV_LOGIN === "1" && isLocalhost(request),
     domain: env.ALLOWED_DOMAIN,
@@ -26,7 +50,30 @@ export async function loader({ request, context }: Route.LoaderArgs) {
 export const meta: Route.MetaFunction = () => [{ title: "Sign in · Crew Hub" }];
 
 export default function Login({ loaderData }: Route.ComponentProps) {
-  const { error, devLogin, domain } = loaderData;
+  const { error, devLogin, domain, demo } = loaderData;
+  if (demo) {
+    return (
+      <main className="narrow">
+        <h1>Crew Hub demo</h1>
+        <p className="muted">
+          A working copy of Crew Hub with made-up people and hours. Pick who to be. Anything you change resets every night at 3am Eastern.
+        </p>
+        {demo.reset && <p className="notice ok" role="status">The demo is back to its starting point.</p>}
+        <div className="personas">
+          {demo.personas.map((p) => (
+            <Form method="post" action="/demo" key={p.id}>
+              <input type="hidden" name="personId" value={p.id} />
+              <button type="submit" className="persona">
+                <strong>{p.role}</strong>
+                <span>{p.name}</span>
+                <span className="small">{p.blurb}</span>
+              </button>
+            </Form>
+          ))}
+        </div>
+      </main>
+    );
+  }
   return (
     <main className="narrow">
       <h1>Crew Hub</h1>

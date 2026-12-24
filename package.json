@@ -4,16 +4,19 @@
   "type": "module",
   "scripts": {
     "dev": "react-router dev",
+    "dev:demo": "react-router dev --mode demo",
     "build": "react-router build",
     "preview": "npm run build && vite preview",
     "deploy": "npm run build && cf deploy",
+    "deploy:demo": "react-router build --mode demo && cf deploy",
     "typegen": "react-router typegen",
     "typecheck": "npm run typegen && tsc -b",
     "test": "vitest run",
     "db:generate": "drizzle-kit generate",
     "db:migrate:local": "node scripts/d1.mjs migrate --local",
     "db:migrate:remote": "node scripts/d1.mjs migrate",
-    "db:demo:local": "node scripts/d1.mjs seed-demo"
+    "db:migrate:demo:local": "node scripts/d1.mjs migrate --local --demo",
+    "db:migrate:demo": "node scripts/d1.mjs migrate --demo"
   },
   "dependencies": {
     "drizzle-orm": "^0.45.4",

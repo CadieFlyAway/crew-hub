@@ -69,7 +69,8 @@ app/
   lib/auth/            Google sign-in and sessions
   db/schema.ts         database tables
 drizzle/               database migrations
-scripts/               demo data and a D1 helper
+scripts/               a D1 helper
+app/lib/demo.server.ts the demo's made-up data and reset
 tests/                 rule tests (npm test)
 prototype/             the original single-page design
 ```
@@ -78,16 +79,22 @@ prototype/             the original single-page design
 
 Needs Node 22 or newer.
 
+The quickest look is the demo, with made-up crew, hours and goals:
+
 ```sh
 npm install
+npm run db:migrate:demo:local   # the demo's own local database
+npm run dev:demo                # http://localhost:5173
+```
+
+To work on the real app instead:
+
+```sh
 npm run db:migrate:local   # create the local database
-npm run db:demo:local      # optional: sample people on example.edu
 npm run dev                # http://localhost:5173
 ```
 
-The demo data includes a semester that is always seven weeks in (it replaces any real semester it overlaps, locally only), a past break, two upcoming dates, some logged hours (one person on pace, one behind, a few waiting for approval) and example unit goals.
-
-Locally, the sign-in page has a test form. Enter any added person's email, such as `director@example.edu`, `ad@example.edu`, `maya@example.edu` (a Lead), `priya@example.edu` (an Order member) or `coach@example.edu`. The form works only under `npm run dev` on localhost.
+The first sign-in on the test form with `director@example.edu` creates the Director. Add everyone else on **People**. The test form works only under `npm run dev` on localhost.
 
 To try Google sign-in locally, copy `.dev.vars.example` to `.dev.vars` and fill it in.
 
@@ -121,6 +128,23 @@ npm run build
    - Semesters through Spring 2028 are already loaded. Add later ones on **Hours** when the college publishes them.
 
 **Note for IT:** Crew Hub stores student names, college emails, class years, crew roles and work hours in Cloudflare D1. Check this against the college's data policies before real students are added.
+
+## The public demo
+
+The demo is a separate copy of Crew Hub, for showing it to people.
+
+- **Separate from the real app.** It has its own Worker (`crew-hub-demo`) and its own database, so it never touches real data.
+- **No Google sign-in.** Visitors pick a role instead: Director, Assistant Director, Lead, Assistant Lead, crew member or coach.
+- **Made-up data.** Thirteen crew members, hours with three people behind, unit goals, and a semester that is always seven weeks in.
+- **Resets itself.** The data resets every night at 3am Eastern. Anyone can also press **Reset demo** in the yellow bar.
+
+To put it online:
+
+1. Run `npx cf d1 create crew-hub-demo`, and paste the ID it prints into `DEMO_DATABASE_ID` in `cloudflare.config.ts`.
+2. Run `npm run db:migrate:demo`.
+3. Run `npm run deploy:demo`.
+
+It needs no secrets. The first visit loads the made-up data.
 
 ## Changing the database
 

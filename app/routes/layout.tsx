@@ -24,6 +24,7 @@ export async function loader({ context }: Route.LoaderArgs) {
   const { env } = context.get(cloudflareContext);
   const units = (await db(env).select().from(schema.units).all()) as Unit[];
   return {
+    demo: env.DEMO_MODE === "1",
     name: a.name,
     role: ROLE_LABEL[roleOf(a, units)],
     nav: [
@@ -68,6 +69,18 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
           ))}
         </nav>
       </header>
+      {loaderData.demo && (
+        <div className="demo-bar" role="note">
+          <span>Demo with made-up people. Changes reset every night.</span>
+          <Form method="post" action="/logout" style={{ display: "inline" }}>
+            <button type="submit" className="link">Switch role</button>
+          </Form>
+          <Form method="post" action="/demo" style={{ display: "inline" }}>
+            <input type="hidden" name="intent" value="reset" />
+            <button type="submit" className="link">Reset demo</button>
+          </Form>
+        </div>
+      )}
       <main>
         <Outlet />
       </main>

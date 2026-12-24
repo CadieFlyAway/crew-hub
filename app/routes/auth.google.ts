@@ -6,6 +6,8 @@ import type { Route } from "./+types/auth.google";
 
 export async function loader({ request, context }: Route.LoaderArgs) {
   const { env } = context.get(cloudflareContext);
+  // The public demo has no Google sign-in.
+  if (env.DEMO_MODE === "1") throw redirect("/login");
   if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET) throw redirect("/login?error=setup");
   const state = randomToken(16);
   const verifier = randomToken(32);
