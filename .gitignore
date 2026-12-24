@@ -1,0 +1,9 @@
+node_modules/
+build/
+.react-router/
+.wrangler/
+.cloudflare/
+.dev.vars
+.env
+*.log
+*.tsbuildinfo
