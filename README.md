@@ -37,6 +37,29 @@ These follow the college's Work Program.
 - **Learning outcomes.** **Outcomes** lists the college's five Common Learning Outcomes in its own words, plus each unit's goals. Evaluations and training will be built on these.
 - **Class year.** Crew Hub shows each person's class year with the college's focus for it: the basics, exercising skills, becoming a crew leader, training new crew members.
 
+## My Desk, the desktop app
+
+A Mac and Windows app for the Director and Assistant Director that says what to do next, one thing at a time. It lives in [`desktop/`](desktop/).
+
+- **Next up.** The single most pressing item: your own notes that are due, hours to approve, dates coming up, crew who are behind, and units without a Lead. **Not today** brings it back tomorrow.
+- **Where was I?** Start an item and it stays at the top until it's done. Leave yourself the next step before you get pulled away.
+- **Brain dump.** Ctrl+Shift+Space (⌘ Shift Space on a Mac) opens it from any app. Type one thing per line, then sort them one at a time.
+- **Closing the window** leaves it running, so the shortcut keeps working. Quit from its tray or menu bar icon.
+
+**Connecting.** Press Connect in the app and enter Crew Hub's address. Crew Hub opens in your browser, shows the same code as the app, and asks you to approve that computer. The app can then read crew items but never change anything. Remove a computer any time on Crew Hub's **My Desk app** page.
+
+**What's stored where.** Notes stay in a file on your computer, not encrypted, and never go to Crew Hub. The latest crew names and items are saved there too, until you disconnect. The connection key is encrypted by your computer's keychain; Crew Hub stores only a hash of it.
+
+To run it from source, start Crew Hub first, then:
+
+```sh
+cd desktop
+npm install
+npm start
+```
+
+GitHub builds the installers: on **Actions**, open the latest **My Desk app** run and download the one for your computer. They aren't signed by a registered developer, so the first launch needs an extra confirmation from macOS or Windows.
+
 ## Who can do what
 
 | | Director | Asst. Director | Lead | Asst. Lead | Crew | Coach |
@@ -46,6 +69,7 @@ These follow the college's Work Program.
 | Add an Assistant Director | ✓ | | | | | |
 | Move people up to Member | ✓ | ✓ | own unit | | | |
 | Assistant Lead changes, Make Lead, seats | ✓ | ✓ | | | | |
+| Connect the My Desk app | ✓ | ✓ | | | | |
 | Log own hours | | | ✓ | ✓ | ✓ | |
 | Approve hours | ✓ | ✓ (not the Order) | own unit | | | |
 | Set class year and hours target, semester and calendar dates | ✓ | ✓ | | | | |
@@ -66,12 +90,14 @@ app/
   lib/permissions.ts   who can do what
   lib/units.ts         tier, Lead and seat rules
   lib/hours.ts         hour targets, logging, approval, pace and outcome rules
+  lib/desk.ts          what's next, brain dump and reminder rules, shared with the desktop app
   lib/auth/            Google sign-in and sessions
   db/schema.ts         database tables
 drizzle/               database migrations
 scripts/               a D1 helper
 app/lib/demo.server.ts the demo's made-up data and reset
 tests/                 rule tests (npm test)
+desktop/               My Desk, the desktop app
 prototype/             the original single-page design
 ```
 

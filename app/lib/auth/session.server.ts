@@ -12,7 +12,7 @@ import { randomToken } from "./google.server";
 const COOKIE = "ch_session";
 const DAYS = 30;
 
-async function hash(token: string) {
+export async function hash(token: string) {
   const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
   return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }

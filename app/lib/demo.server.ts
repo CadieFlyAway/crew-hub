@@ -6,7 +6,7 @@
 import { sql } from "drizzle-orm";
 import * as schema from "../db/schema";
 import { runBatch, type DB } from "./data.server";
-import { collegeToday } from "./hours";
+import { addDays, collegeToday } from "./hours";
 
 export const isDemo = (env: Env) => env.DEMO_MODE === "1";
 
@@ -90,9 +90,6 @@ const NOTES: Record<string, string[]> = {
   hoot: ["Appearance at the home opener", "Suit care", "Kids’ day visit"],
 };
 
-const addDays = (date: string, n: number) =>
-  new Date(Date.parse(date + "T00:00:00Z") + n * 86_400_000).toISOString().slice(0, 10);
-
 /** A small, repeatable random sequence, so every reset looks the same. */
 function seeded(n: number) {
   let s = n;
@@ -154,6 +151,7 @@ export async function resetDemo(d: DB, now = new Date()) {
     d.delete(schema.auditLog),
     d.run(sql`CREATE TRIGGER audit_log_no_delete BEFORE DELETE ON audit_log BEGIN SELECT RAISE(ABORT, 'audit_log is append-only'); END`),
     d.delete(schema.sessions),
+    d.delete(schema.deskKeys),
     d.delete(schema.hourEntries),
     d.delete(schema.memberships),
     d.delete(schema.outcomes),

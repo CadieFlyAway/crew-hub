@@ -6,7 +6,7 @@
     ".react-router/types/**/*",
     ".cloudflare/types/**/*"
   ],
-  "exclude": ["node_modules", "build", "prototype"],
+  "exclude": ["node_modules", "build", "prototype", "desktop"],
   "compilerOptions": {
     "lib": ["DOM", "DOM.Iterable", "ES2022"],
     "types": ["vite/client"],

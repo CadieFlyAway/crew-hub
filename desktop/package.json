@@ -1,0 +1,55 @@
+{
+  "name": "my-desk",
+  "productName": "My Desk",
+  "version": "0.1.0",
+  "private": true,
+  "description": "What to do next, one thing at a time. The desktop companion to Crew Hub.",
+  "author": "Crew Hub",
+  "repository": "github:CadieFlyAway/crew-hub",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "build": "vite build",
+    "start": "vite build && electron .",
+    "typecheck": "tsc --noEmit",
+    "package": "vite build && electron-builder --publish never"
+  },
+  "devDependencies": {
+    "@fontsource-variable/inter": "^6.0.1",
+    "@fontsource/barlow-condensed": "^6.0.1",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  },
+  "build": {
+    "appId": "io.github.cadieflyaway.my-desk",
+    "files": [
+      "dist/**",
+      "electron/**",
+      "assets/**",
+      "!node_modules/**"
+    ],
+    "directories": {
+      "output": "release",
+      "buildResources": "assets"
+    },
+    "mac": {
+      "target": [
+        "dmg"
+      ],
+      "category": "public.app-category.productivity",
+      "identity": "-",
+      "hardenedRuntime": false
+    },
+    "win": {
+      "target": [
+        "nsis"
+      ]
+    },
+    "artifactName": "My-Desk-${os}-${arch}.${ext}"
+  }
+}

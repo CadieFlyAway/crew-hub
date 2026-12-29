@@ -102,6 +102,19 @@ export const sessions = sqliteTable(
   (t) => [index("sessions_person").on(t.personId)],
 );
 
+/** Computers running the My Desk app. Only a hash of each computer's key is stored. */
+export const deskKeys = sqliteTable(
+  "desk_keys",
+  {
+    id: text("id").primaryKey(),
+    personId: text("person_id")
+      .notNull()
+      .references(() => people.id),
+    createdAt: integer("created_at").notNull().default(now),
+  },
+  (t) => [index("desk_keys_person").on(t.personId)],
+);
+
 /** Append-only record of who changed what. The app never updates or deletes rows here. */
 export const auditLog = sqliteTable(
   "audit_log",

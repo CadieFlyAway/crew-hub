@@ -1,0 +1,34 @@
+name: My Desk app
+on:
+  workflow_dispatch:
+  push:
+    paths: ["desktop/**", "app/lib/desk.ts", "app/lib/hours.ts", "app/app.css", ".github/workflows/desktop.yml"]
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-15-intel, name: Mac, args: "--mac --arm64 --x64" }
+          - { os: windows-latest, name: Windows, args: "--win --x64" }
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run package -- ${{ matrix.args }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: My Desk for ${{ matrix.name }}
+          path: |
+            desktop/release/*.dmg
+            desktop/release/*.exe
+          if-no-files-found: error

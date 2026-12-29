@@ -1,0 +1,15 @@
+body{font-family:"Inter Variable",system-ui,sans-serif}
+main{padding:20px 16px 32px}
+textarea{font:inherit;font-size:16px;font-weight:400;width:100%;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);padding:10px;resize:vertical}
+.stack input,.stack select{font-weight:400}
+.next{border-top:6px solid var(--acc)}
+.next h2{font-size:clamp(30px,7vw,42px);margin:4px 0;overflow-wrap:anywhere}
+.next p{margin:0 0 8px}.next .inline{margin-top:16px}
+button.big~button{min-height:52px}
+button.big{min-height:52px;padding:0 24px;font-size:18px}
+.inline.mid{align-items:center}
+summary{cursor:pointer;font-weight:600}
+details.card[open]>summary{margin-bottom:10px}
+.quote{font-size:20px;margin:0 0 14px;overflow-wrap:anywhere}
+.row .grow{overflow-wrap:anywhere}
+.code{font-size:42px;margin:0}
