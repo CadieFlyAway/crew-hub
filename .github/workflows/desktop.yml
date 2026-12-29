@@ -11,7 +11,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: macos-latest, name: Mac, args: "--mac --arm64 --x64" }
+          - { os: macos-15-intel, name: Mac, args: "--mac --arm64 --x64" }
           - { os: windows-latest, name: Windows, args: "--win --x64" }
     runs-on: ${{ matrix.os }}
     defaults:
