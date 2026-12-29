@@ -37,6 +37,10 @@ export const collegeToday = (now = new Date()) =>
 export const isDate = (s: string) =>
   /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s + "T00:00:00Z"));
 
+/** The date `n` days after `date`, both YYYY-MM-DD. */
+export const addDays = (date: string, n: number) =>
+  new Date(Date.parse(date + "T00:00:00Z") + n * 86_400_000).toISOString().slice(0, 10);
+
 const dayNumber = (d: string) => Date.parse(d + "T00:00:00Z") / 86_400_000;
 
 export interface Semester {

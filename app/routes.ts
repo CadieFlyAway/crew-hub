@@ -10,6 +10,7 @@ export default [
   // Everything inside this layout requires sign-in.
   layout("routes/layout.tsx", [
     index("routes/home.tsx"),
+    route("desk", "routes/desk.tsx"),
     route("units", "routes/units.tsx"),
     route("hours", "routes/hours.tsx"),
     route("outcomes", "routes/outcomes.tsx"),

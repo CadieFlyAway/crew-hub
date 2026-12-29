@@ -6,7 +6,7 @@
 import { sql } from "drizzle-orm";
 import * as schema from "../db/schema";
 import { runBatch, type DB } from "./data.server";
-import { collegeToday } from "./hours";
+import { addDays, collegeToday } from "./hours";
 
 export const isDemo = (env: Env) => env.DEMO_MODE === "1";
 
@@ -90,9 +90,6 @@ const NOTES: Record<string, string[]> = {
   hoot: ["Appearance at the home opener", "Suit care", "Kids’ day visit"],
 };
 
-const addDays = (date: string, n: number) =>
-  new Date(Date.parse(date + "T00:00:00Z") + n * 86_400_000).toISOString().slice(0, 10);
-
 /** A small, repeatable random sequence, so every reset looks the same. */
 function seeded(n: number) {
   let s = n;
@@ -155,6 +152,9 @@ export async function resetDemo(d: DB, now = new Date()) {
     d.run(sql`CREATE TRIGGER audit_log_no_delete BEFORE DELETE ON audit_log BEGIN SELECT RAISE(ABORT, 'audit_log is append-only'); END`),
     d.delete(schema.sessions),
     d.delete(schema.hourEntries),
+    d.delete(schema.deskNotes),
+    d.delete(schema.deskSnoozes),
+    d.delete(schema.deskFocus),
     d.delete(schema.memberships),
     d.delete(schema.outcomes),
     d.delete(schema.seats),
@@ -184,6 +184,12 @@ export async function resetDemo(d: DB, now = new Date()) {
       { id: "cal-demo-thanks", name: "Thanksgiving Break (college closed)", starts: addDays(today, 34), ends: addDays(today, 36), kind: "closed" },
     ]),
     ...chunk(hours, ROWS).map((rows) => d.insert(schema.hourEntries).values(rows)),
+    d.insert(schema.deskNotes).values([
+      { id: "note-1", ownerId: "p-dir", text: "Told Maya I'd get back to her about the camera order", personId: "p-maya", status: "todo", remindOn: today },
+      { id: "note-2", ownerId: "p-dir", text: "Kai needs a key to the press box", createdAt: now.getTime() - 3000 },
+      { id: "note-3", ownerId: "p-dir", text: "order more lanyards??", createdAt: now.getTime() - 2000 },
+      { id: "note-4", ownerId: "p-dir", text: "Ask about a second Video seat next year", unitId: "video", status: "todo" },
+    ]),
     d.insert(schema.auditLog).values({ actorId: null, action: "demo_reset", subjectType: "demo", subjectId: "demo" }),
   ]);
 }

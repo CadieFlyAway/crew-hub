@@ -48,6 +48,8 @@ export function canSeeUnit(a: Actor, u: Unit): boolean {
 
 export const canManagePeople = isStaff;
 export const canConfigureUnits = isStaff;
+/** My Desk is for staff. Each person's desk is theirs alone, even from the Director. */
+export const canUseDesk = isStaff;
 
 /**
  * Moving someone between tiers in a unit.

@@ -3,7 +3,7 @@ import { actorContext, cloudflareContext } from "~/context";
 import { getActor } from "~/lib/auth/session.server";
 import { db } from "~/lib/data.server";
 import { isCrew } from "~/lib/hours";
-import { canManagePeople, isStaff, ROLE_LABEL, roleOf } from "~/lib/permissions";
+import { canManagePeople, canUseDesk, isStaff, ROLE_LABEL, roleOf } from "~/lib/permissions";
 import type { Unit } from "~/lib/types";
 import * as schema from "~/db/schema";
 import type { Route } from "./+types/layout";
@@ -29,6 +29,7 @@ export async function loader({ context }: Route.LoaderArgs) {
     role: ROLE_LABEL[roleOf(a, units)],
     nav: [
       { to: "/", label: "Home" },
+      ...(canUseDesk(a) ? [{ to: "/desk", label: "My Desk" }] : []),
       ...(a.coachTeam && !a.staffRole && !a.memberships.length ? [] : [{ to: "/units", label: "Units" }]),
       ...(isCrew(a) || isStaff(a)
         ? [
