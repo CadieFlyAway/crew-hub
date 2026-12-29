@@ -29,7 +29,6 @@ export async function loader({ context }: Route.LoaderArgs) {
     role: ROLE_LABEL[roleOf(a, units)],
     nav: [
       { to: "/", label: "Home" },
-      ...(canUseDesk(a) ? [{ to: "/desk", label: "My Desk" }] : []),
       ...(a.coachTeam && !a.staffRole && !a.memberships.length ? [] : [{ to: "/units", label: "Units" }]),
       ...(isCrew(a) || isStaff(a)
         ? [
@@ -38,6 +37,7 @@ export async function loader({ context }: Route.LoaderArgs) {
           ]
         : []),
       ...(canManagePeople(a) ? [{ to: "/people", label: "People" }] : []),
+      ...(canUseDesk(a) ? [{ to: "/desk", label: "My Desk app" }] : []),
     ],
   };
 }

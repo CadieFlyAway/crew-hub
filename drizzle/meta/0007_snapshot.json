@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "c6673371-085b-4162-9192-58028b4254be",
+  "id": "0391b7fc-a62a-4e1d-ad82-f1ef24b05b0f",
   "prevId": "5ba7e9aa-d7fb-4e24-9824-b913c66fae37",
   "tables": {
     "audit_log": {
@@ -140,62 +140,8 @@
       "uniqueConstraints": {},
       "checkConstraints": {}
     },
-    "desk_focus": {
-      "name": "desk_focus",
-      "columns": {
-        "owner_id": {
-          "name": "owner_id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "key": {
-          "name": "key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "note": {
-          "name": "note",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "''"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "(unixepoch() * 1000)"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "desk_focus_owner_id_people_id_fk": {
-          "name": "desk_focus_owner_id_people_id_fk",
-          "tableFrom": "desk_focus",
-          "tableTo": "people",
-          "columnsFrom": [
-            "owner_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {}
-    },
-    "desk_notes": {
-      "name": "desk_notes",
+    "desk_keys": {
+      "name": "desk_keys",
       "columns": {
         "id": {
           "name": "id",
@@ -204,47 +150,11 @@
           "notNull": true,
           "autoincrement": false
         },
-        "owner_id": {
-          "name": "owner_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "text": {
-          "name": "text",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
         "person_id": {
           "name": "person_id",
           "type": "text",
           "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "unit_id": {
-          "name": "unit_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
           "notNull": true,
-          "autoincrement": false,
-          "default": "'inbox'"
-        },
-        "remind_on": {
-          "name": "remind_on",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
           "autoincrement": false
         },
         "created_at": {
@@ -257,31 +167,18 @@
         }
       },
       "indexes": {
-        "desk_notes_owner": {
-          "name": "desk_notes_owner",
+        "desk_keys_person": {
+          "name": "desk_keys_person",
           "columns": [
-            "owner_id"
+            "person_id"
           ],
           "isUnique": false
         }
       },
       "foreignKeys": {
-        "desk_notes_owner_id_people_id_fk": {
-          "name": "desk_notes_owner_id_people_id_fk",
-          "tableFrom": "desk_notes",
-          "tableTo": "people",
-          "columnsFrom": [
-            "owner_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "desk_notes_person_id_people_id_fk": {
-          "name": "desk_notes_person_id_people_id_fk",
-          "tableFrom": "desk_notes",
+        "desk_keys_person_id_people_id_fk": {
+          "name": "desk_keys_person_id_people_id_fk",
+          "tableFrom": "desk_keys",
           "tableTo": "people",
           "columnsFrom": [
             "person_id"
@@ -291,75 +188,9 @@
           ],
           "onDelete": "no action",
           "onUpdate": "no action"
-        },
-        "desk_notes_unit_id_units_id_fk": {
-          "name": "desk_notes_unit_id_units_id_fk",
-          "tableFrom": "desk_notes",
-          "tableTo": "units",
-          "columnsFrom": [
-            "unit_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {}
-    },
-    "desk_snoozes": {
-      "name": "desk_snoozes",
-      "columns": {
-        "owner_id": {
-          "name": "owner_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "key": {
-          "name": "key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "until": {
-          "name": "until",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "desk_snoozes_owner_id_people_id_fk": {
-          "name": "desk_snoozes_owner_id_people_id_fk",
-          "tableFrom": "desk_snoozes",
-          "tableTo": "people",
-          "columnsFrom": [
-            "owner_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "desk_snoozes_owner_id_key_pk": {
-          "columns": [
-            "owner_id",
-            "key"
-          ],
-          "name": "desk_snoozes_owner_id_key_pk"
-        }
-      },
       "uniqueConstraints": {},
       "checkConstraints": {}
     },

@@ -6,6 +6,7 @@ export default [
   route("auth/google/callback", "routes/auth.google.callback.ts"),
   route("auth/dev", "routes/auth.dev.ts"),
   route("demo", "routes/demo.ts"),
+  route("api/desk", "routes/api.desk.ts"),
   route("logout", "routes/logout.ts"),
   // Everything inside this layout requires sign-in.
   layout("routes/layout.tsx", [

@@ -1,6 +1,6 @@
 /**
  * My Desk: what a staff member should look at next, one thing at a time.
- * Pure functions: no database access.
+ * Pure functions, shared by Crew Hub and the desktop app in desktop/.
  */
 import { addDays, type CalendarEvent, rangeText } from "./hours";
 
@@ -24,29 +24,40 @@ export interface DeskItem {
   clear: { label: string; until: string | null } | null;
 }
 
-/** How early each kind of date shows up. */
-const NOTICE_DAYS: Record<CalendarEvent["kind"], number> = { required: 14, event: 7, break: 7, closed: 7 };
-
-/** Everything ready for attention now, most pressing first. */
-export function nextUp(args: {
-  today: string;
-  notes: DeskNote[];
+/** What Crew Hub tells the app. No notes ever go the other way. */
+export interface CrewSnapshot {
+  name: string;
+  people: { id: string; name: string }[];
+  units: { id: string; name: string }[];
   /** Hour entries this person can approve. */
   toApprove: number;
   behind: { id: string; name: string; short: string }[];
   noLead: { id: string; name: string }[];
   events: CalendarEvent[];
+}
+
+/** Shown in the app and in Crew Hub, so its owner can check they match. */
+export const matchCode = (keyHash: string) => `${keyHash.slice(0, 4)}-${keyHash.slice(4, 8)}`.toUpperCase();
+
+/** How early each kind of date shows up. */
+const NOTICE_DAYS: Record<CalendarEvent["kind"], number> = { required: 14, event: 7, break: 7, closed: 7 };
+
+/** Everything ready for attention now, most pressing first. Without Crew Hub, just the notes. */
+export function nextUp(args: {
+  today: string;
+  notes: DeskNote[];
   snoozes: { key: string; until: string }[];
-  personName: (id: string) => string | null;
+  crew: CrewSnapshot | null;
 }): DeskItem[] {
-  const { today, notes, toApprove, behind, noLead, events, snoozes, personName } = args;
+  const { today, notes, snoozes, crew } = args;
+  const { toApprove, behind, noLead, events, people } = crew ?? { toApprove: 0, behind: [], noLead: [], events: [], people: [] };
   const away = new Set(snoozes.filter((s) => s.until > today).map((s) => s.key));
   const items: DeskItem[] = [];
 
   for (const n of notes
     .filter((n) => n.status === "todo" && n.remindOn && n.remindOn <= today)
     .sort((a, b) => a.remindOn!.localeCompare(b.remindOn!))) {
-    const name = n.personId ? personName(n.personId) : null;
+    const name = people.find((p) => p.id === n.personId)?.name ?? null;
     items.push({
       key: `note:${n.id}`,
       title: n.text,

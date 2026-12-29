@@ -37,14 +37,28 @@ These follow the college's Work Program.
 - **Learning outcomes.** **Outcomes** lists the college's five Common Learning Outcomes in its own words, plus each unit's goals. Evaluations and training will be built on these.
 - **Class year.** Crew Hub shows each person's class year with the college's focus for it: the basics, exercising skills, becoming a crew leader, training new crew members.
 
-## My Desk
+## My Desk, the desktop app
 
-A private page for the Director and Assistant Director that says what to do next, one thing at a time.
+A Mac and Windows app for the Director and Assistant Director that says what to do next, one thing at a time. It lives in [`desktop/`](desktop/).
 
 - **Next up.** The single most pressing item: your own notes that are due, hours to approve, dates coming up, crew who are behind, and units without a Lead. **Not today** brings it back tomorrow.
 - **Where was I?** Start an item and it stays at the top until it's done. Leave yourself the next step before you get pulled away.
-- **Brain dump.** Type one thing per line, then sort them one at a time: who it's about, and when it should come back.
-- **Private.** Each person sees only their own notes, and not even the Director sees the Assistant Director's. Notes stay out of the audit log, and finishing or deleting one erases it. Whoever runs the database could still read them, so keep sensitive details about students out.
+- **Brain dump.** Ctrl+Shift+Space (⌘ Shift Space on a Mac) opens it from any app. Type one thing per line, then sort them one at a time.
+- **Closing the window** leaves it running, so the shortcut keeps working. Quit from its tray or menu bar icon.
+
+**Connecting.** Press Connect in the app and enter Crew Hub's address. Crew Hub opens in your browser, shows the same code as the app, and asks you to approve that computer. The app can then read crew items but never change anything. Remove a computer any time on Crew Hub's **My Desk app** page.
+
+**What's stored where.** Notes stay in a file on your computer, not encrypted, and never go to Crew Hub. The latest crew names and items are saved there too, until you disconnect. The connection key is encrypted by your computer's keychain; Crew Hub stores only a hash of it.
+
+To run it from source, start Crew Hub first, then:
+
+```sh
+cd desktop
+npm install
+npm start
+```
+
+GitHub builds the installers: on **Actions**, open the latest **My Desk app** run and download the one for your computer. They aren't signed by a registered developer, so the first launch needs an extra confirmation from macOS or Windows.
 
 ## Who can do what
 
@@ -55,7 +69,7 @@ A private page for the Director and Assistant Director that says what to do next
 | Add an Assistant Director | ✓ | | | | | |
 | Move people up to Member | ✓ | ✓ | own unit | | | |
 | Assistant Lead changes, Make Lead, seats | ✓ | ✓ | | | | |
-| Use My Desk (own notes only) | ✓ | ✓ | | | | |
+| Connect the My Desk app | ✓ | ✓ | | | | |
 | Log own hours | | | ✓ | ✓ | ✓ | |
 | Approve hours | ✓ | ✓ (not the Order) | own unit | | | |
 | Set class year and hours target, semester and calendar dates | ✓ | ✓ | | | | |
@@ -63,7 +77,7 @@ A private page for the Director and Assistant Director that says what to do next
 | Edit the Common Learning Outcomes | ✓ | | | | | |
 | Anything in the Order | ✓ | | | | | |
 
-The rules live in `app/lib/permissions.ts`, `app/lib/units.ts` and `app/lib/hours.ts`. They are tested in `tests/`. Every server action checks them again, so hiding a button is never the only protection. Every change is written to an audit log that cannot be edited or deleted, except private notes on My Desk.
+The rules live in `app/lib/permissions.ts`, `app/lib/units.ts` and `app/lib/hours.ts`. They are tested in `tests/`. Every server action checks them again, so hiding a button is never the only protection. Every change is written to an audit log that cannot be edited or deleted.
 
 ## Project layout
 
@@ -76,13 +90,14 @@ app/
   lib/permissions.ts   who can do what
   lib/units.ts         tier, Lead and seat rules
   lib/hours.ts         hour targets, logging, approval, pace and outcome rules
-  lib/desk.ts          My Desk: what's next, brain dump and reminder rules
+  lib/desk.ts          what's next, brain dump and reminder rules, shared with the desktop app
   lib/auth/            Google sign-in and sessions
   db/schema.ts         database tables
 drizzle/               database migrations
 scripts/               a D1 helper
 app/lib/demo.server.ts the demo's made-up data and reset
 tests/                 rule tests (npm test)
+desktop/               My Desk, the desktop app
 prototype/             the original single-page design
 ```
 
@@ -138,7 +153,7 @@ npm run build
    - Then add everyone else on **People**. Only people you've added can sign in.
    - Semesters through Spring 2028 are already loaded. Add later ones on **Hours** when the college publishes them.
 
-**Note for IT:** Crew Hub stores student names, college emails, class years, crew roles, work hours and staff's private My Desk notes in Cloudflare D1. Check this against the college's data policies before real students are added.
+**Note for IT:** Crew Hub stores student names, college emails, class years, crew roles and work hours in Cloudflare D1. Check this against the college's data policies before real students are added.
 
 ## The public demo
 

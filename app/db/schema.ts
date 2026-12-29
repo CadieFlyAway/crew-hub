@@ -102,6 +102,19 @@ export const sessions = sqliteTable(
   (t) => [index("sessions_person").on(t.personId)],
 );
 
+/** Computers running the My Desk app. Only a hash of each computer's key is stored. */
+export const deskKeys = sqliteTable(
+  "desk_keys",
+  {
+    id: text("id").primaryKey(),
+    personId: text("person_id")
+      .notNull()
+      .references(() => people.id),
+    createdAt: integer("created_at").notNull().default(now),
+  },
+  (t) => [index("desk_keys_person").on(t.personId)],
+);
+
 /** Append-only record of who changed what. The app never updates or deletes rows here. */
 export const auditLog = sqliteTable(
   "audit_log",
@@ -186,49 +199,3 @@ export const outcomes = sqliteTable(
   },
   (t) => [index("outcomes_unit").on(t.unitId)],
 );
-
-/**
- * My Desk: a staff member's private notes. Only the owner ever sees them.
- * They stay out of the audit log, which can't be erased.
- */
-export const deskNotes = sqliteTable(
-  "desk_notes",
-  {
-    id: text("id").primaryKey(),
-    ownerId: text("owner_id")
-      .notNull()
-      .references(() => people.id),
-    text: text("text").notNull(),
-    personId: text("person_id").references(() => people.id),
-    unitId: text("unit_id").references(() => units.id),
-    /** inbox: not sorted yet. todo: sorted; with no remindOn it waits in Someday. */
-    status: text("status", { enum: ["inbox", "todo"] }).notNull().default("inbox"),
-    /** YYYY-MM-DD it comes back to Next up. */
-    remindOn: text("remind_on"),
-    createdAt: integer("created_at").notNull().default(now),
-  },
-  (t) => [index("desk_notes_owner").on(t.ownerId)],
-);
-
-/** Items Crew Hub put in Next up that the owner has set aside until a date. */
-export const deskSnoozes = sqliteTable(
-  "desk_snoozes",
-  {
-    ownerId: text("owner_id")
-      .notNull()
-      .references(() => people.id),
-    key: text("key").notNull(),
-    until: text("until").notNull(),
-  },
-  (t) => [primaryKey({ columns: [t.ownerId, t.key] })],
-);
-
-/** What the owner is in the middle of, and their note for coming back to it. */
-export const deskFocus = sqliteTable("desk_focus", {
-  ownerId: text("owner_id")
-    .primaryKey()
-    .references(() => people.id),
-  key: text("key").notNull(),
-  note: text("note").notNull().default(""),
-  updatedAt: integer("updated_at").notNull().default(now),
-});

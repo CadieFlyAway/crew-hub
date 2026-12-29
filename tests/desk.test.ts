@@ -1,15 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { agoText, type DeskNote, guessPerson, nextUp, remindDate, splitDump } from "../app/lib/desk";
+import { agoText, type CrewSnapshot, type DeskNote, guessPerson, nextUp, remindDate, splitDump } from "../app/lib/desk";
 import { canUseDesk } from "../app/lib/permissions";
 import { ad, coach, director, jordan, maya } from "./fixtures";
 
 const today = "2027-09-15";
 const note = (id: string, extra: Partial<DeskNote> = {}): DeskNote =>
   ({ id, text: id, personId: null, unitId: null, status: "todo", remindOn: today, ...extra });
-const base: Parameters<typeof nextUp>[0] = {
-  today, notes: [], toApprove: 0, behind: [], noLead: [], events: [], snoozes: [], personName: () => null,
-};
-const keys = (extra: Partial<typeof base>) => nextUp({ ...base, ...extra }).map((i) => i.key);
+const crew: CrewSnapshot = { name: "Dir", people: [], units: [], toApprove: 0, behind: [], noLead: [], events: [] };
+type Extra = Partial<CrewSnapshot> & { notes?: DeskNote[]; snoozes?: { key: string; until: string }[] };
+const run = ({ notes = [], snoozes = [], ...c }: Extra) => nextUp({ today, notes, snoozes, crew: { ...crew, ...c } });
+const keys = (extra: Extra) => run(extra).map((i) => i.key);
 
 describe("nextUp", () => {
   it("is empty when nothing needs attention", () => expect(keys({})).toEqual([]));
@@ -37,7 +37,9 @@ describe("nextUp", () => {
       e("ev7", "2027-09-22", "event"), e("ev8", "2027-09-23", "event"), e("gone", "2027-09-14", "event"),
     ] })).toEqual(["date:ev7", "date:req14"]);
   });
-  it("lets hours clear only by approving them", () => expect(nextUp({ ...base, toApprove: 1 })[0].clear).toBeNull());
+  it("still works before Crew Hub is connected", () =>
+    expect(nextUp({ today, notes: [note("a")], snoozes: [], crew: null }).map((i) => i.key)).toEqual(["note:a"]));
+  it("lets hours clear only by approving them", () => expect(run({ toApprove: 1 })[0].clear).toBeNull());
 });
 
 describe("brain dump", () => {
