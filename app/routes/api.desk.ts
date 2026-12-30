@@ -3,7 +3,7 @@ import { db } from "~/lib/data.server";
 import { crewSnapshot, deskActor } from "~/lib/desk.server";
 import type { Route } from "./+types/api.desk";
 
-/** Read-only feed for the My Desk app, signed in by the computer's key. */
+/** Read-only feed for The Athenaeum desktop app, signed in by the computer's key. */
 export async function loader({ request, context }: Route.LoaderArgs) {
   const d = db(context.get(cloudflareContext).env);
   const headers = { "Cache-Control": "no-store" };

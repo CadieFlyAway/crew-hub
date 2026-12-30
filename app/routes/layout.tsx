@@ -37,7 +37,7 @@ export async function loader({ context }: Route.LoaderArgs) {
           ]
         : []),
       ...(canManagePeople(a) ? [{ to: "/people", label: "People" }] : []),
-      ...(canUseDesk(a) ? [{ to: "/desk", label: "My Desk app" }] : []),
+      ...(canUseDesk(a) ? [{ to: "/desk", label: "The Athenaeum" }] : []),
     ],
   };
 }

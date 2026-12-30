@@ -37,18 +37,20 @@ These follow the college's Work Program.
 - **Learning outcomes.** **Outcomes** lists the college's five Common Learning Outcomes in its own words, plus each unit's goals. Evaluations and training will be built on these.
 - **Class year.** Crew Hub shows each person's class year with the college's focus for it: the basics, exercising skills, becoming a crew leader, training new crew members.
 
-## My Desk, the desktop app
+## The Athenaeum, the desktop app
 
-A Mac and Windows app for the Director and Assistant Director that says what to do next, one thing at a time. It lives in [`desktop/`](desktop/).
+A Mac and Windows app that holds a whole life, one thing at a time, and connects to Crew Hub for the Director and Assistant Director. It lives in [`desktop/`](desktop/) and used to be called My Desk; notes and the Crew Hub connection from My Desk carry over.
 
-- **Next up.** The single most pressing item: your own notes that are due, hours to approve, dates coming up, crew who are behind, and units without a Lead. **Not today** brings it back tomorrow.
-- **Where was I?** Start an item and it stays at the top until it's done. Leave yourself the next step before you get pulled away.
+- **Home base.** The single most pressing item: your own tasks that are due, hours to approve, dates coming up, crew who are behind, and units without a Lead. **Not today** brings it back tomorrow. Start an item and it stays put, with a place to leave yourself the next step.
+- **How much have you got in you?** Five minutes, low battery or locked in: it only offers what fits. Low battery also quiets the art and puts most rooms away. It resets the next day.
+- **Rooms.** Today, the next seven days, the month, work and Crew Hub, home and family, goals, and ideas (sorting, a daily tarot card, a journal). They share one task list. Money and health stay shut until the app can lock and encrypt them.
 - **Brain dump.** Ctrl+Shift+Space (⌘ Shift Space on a Mac) opens it from any app. Type one thing per line, then sort them one at a time.
+- **Worlds.** Seven looks that rename and redraw the same rooms, with time of day, weather, light and dark, and Calm. Colors and names are in `desktop/src/worlds/worlds.ts`, scenes in `art.ts`.
 - **Closing the window** leaves it running, so the shortcut keeps working. Quit from its tray or menu bar icon.
 
-**Connecting.** Press Connect in the app and enter Crew Hub's address. Crew Hub opens in your browser, shows the same code as the app, and asks you to approve that computer. The app can then read crew items but never change anything. Remove a computer any time on Crew Hub's **My Desk app** page.
+**Connecting.** In the work room, press Connect and enter Crew Hub's address. Crew Hub opens in your browser, shows the same code as the app, and asks you to approve that computer. The app can then read crew items but never change anything. Remove a computer any time on Crew Hub's **The Athenaeum** page.
 
-**What's stored where.** Notes stay in a file on your computer, not encrypted, and never go to Crew Hub. The latest crew names and items are saved there too, until you disconnect. The connection key is encrypted by your computer's keychain; Crew Hub stores only a hash of it.
+**What's stored where.** Tasks, goals and journal pages stay in a file on your computer, not encrypted, and never go to Crew Hub. The latest crew names and items are saved there too, until you disconnect. The connection key is encrypted by your computer's keychain; Crew Hub stores only a hash of it.
 
 To run it from source, start Crew Hub first, then:
 
@@ -58,7 +60,7 @@ npm install
 npm start
 ```
 
-GitHub builds the installers: on **Actions**, open the latest **My Desk app** run and download the one for your computer. They aren't signed by a registered developer, so the first launch needs an extra confirmation from macOS or Windows.
+GitHub builds the installers: on **Actions**, open the latest **The Athenaeum** run and download the one for your computer. They aren't signed by a registered developer, so the first launch needs an extra confirmation from macOS or Windows.
 
 ## Who can do what
 
@@ -69,7 +71,7 @@ GitHub builds the installers: on **Actions**, open the latest **My Desk app** ru
 | Add an Assistant Director | ✓ | | | | | |
 | Move people up to Member | ✓ | ✓ | own unit | | | |
 | Assistant Lead changes, Make Lead, seats | ✓ | ✓ | | | | |
-| Connect the My Desk app | ✓ | ✓ | | | | |
+| Connect The Athenaeum | ✓ | ✓ | | | | |
 | Log own hours | | | ✓ | ✓ | ✓ | |
 | Approve hours | ✓ | ✓ (not the Order) | own unit | | | |
 | Set class year and hours target, semester and calendar dates | ✓ | ✓ | | | | |
@@ -97,7 +99,7 @@ drizzle/               database migrations
 scripts/               a D1 helper
 app/lib/demo.server.ts the demo's made-up data and reset
 tests/                 rule tests (npm test)
-desktop/               My Desk, the desktop app
+desktop/               The Athenaeum, the desktop app
 prototype/             the original single-page design
 ```
 

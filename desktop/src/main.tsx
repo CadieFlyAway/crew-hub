@@ -1,269 +1,152 @@
-import { StrictMode, useEffect, useRef, useState } from "react";
+import { StrictMode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { agoText, type CrewSnapshot, type DeskItem, type DeskNote, guessPerson, nextUp, remindDate, splitDump } from "../../app/lib/desk";
-import { collegeToday, rangeText } from "../../app/lib/hours";
-import { addNotes, bookmark, type Desk, deleteNote, EMPTY, notToday, putAway, start, updateNote } from "./state";
-import "@fontsource/barlow-condensed/latin-700.css";
-import "@fontsource-variable/inter/wght.css";
-import "../../app/app.css";
-import "./desk.css";
+import { nextUp } from "../../app/lib/desk";
+import { collegeToday } from "../../app/lib/hours";
+import type { Hub } from "./bridge";
+import { celebrate, Drawing, greeting, paint, Scenery, sceneFor, Strip, Studio } from "./look";
+import { type House, HouseContext, TaskForm } from "./parts";
+import { fullDate, Room, useVenat } from "./rooms";
+import { dayOf, type Desk, energyOn, type Look, open, type Task, tidy, undoTo, withDefaults } from "./state";
+import { venatPortrait } from "./worlds/venat";
+import { ROOMS, type RoomId, roomName, WORLDS } from "./worlds/worlds";
+import "@fontsource/nunito-sans/latin-400.css";
+import "@fontsource/nunito-sans/latin-600.css";
+import "@fontsource/nunito-sans/latin-700.css";
+import "@fontsource/bellefair/latin-400.css";
+import "@fontsource/limelight/latin-400.css";
+import "@fontsource/anton/latin-400.css";
+import "@fontsource/almendra/latin-700.css";
+import "@fontsource/chakra-petch/latin-700.css";
+import "@fontsource/barlow-condensed/latin-800.css";
+import "@fontsource/barlow-condensed/latin-800-italic.css";
+import "@fontsource/saira-condensed/latin-700.css";
+import "./athenaeum.css";
 
-interface Hub {
-  url: string | null;
-  state: "off" | "waiting" | "on";
-  code: string | null;
-  crew: CrewSnapshot | null;
-  at: number | null;
-  problem: string | null;
-}
+/** Low battery keeps only these in the menu. */
+const QUIET: RoomId[] = ["home", "today", "ideas"];
 
-declare global {
-  interface Window {
-    desk: {
-      load(): Promise<Desk | null>;
-      save(d: Desk): Promise<void>;
-      shortcut(): Promise<string | null>;
-      hub(): Promise<Hub>;
-      refresh(): Promise<Hub>;
-      connect(url: string): Promise<Hub>;
-      disconnect(): Promise<Hub>;
-      open(to: string): Promise<void>;
-      onHub(f: (h: Hub) => void): void;
-      onDump(f: () => void): void;
-    };
-  }
+function Throne({ asleep, seat }: { asleep: boolean; seat: string }) {
+  const venat = useVenat();
+  return (
+    <button className="throne" onClick={venat}>
+      <Drawing svg={venatPortrait(asleep)} />
+      <span><small>HRH</small><b>Venat Xandrii Pierce</b><small>{seat}. Tenured.</small></span>
+    </button>
+  );
 }
 
 function App({ first, firstHub, shortcut }: { first: Desk; firstHub: Hub; shortcut: string | null }) {
   const [desk, setDesk] = useState(first);
   const [hub, setHub] = useState(firstHub);
-  const [said, setSaid] = useState<{ ok: boolean; text: string } | null>(null);
+  const [room, setRoom] = useState<RoomId>("home");
+  const [menu, setMenu] = useState(false);
+  const [studio, setStudio] = useState(false);
+  const [allRooms, setAllRooms] = useState(false);
+  const [form, setForm] = useState<Partial<Task> | null>(null);
+  const [dumpAt, setDumpAt] = useState(0);
+  const [said, setSaid] = useState<{ text: string; undo?: Desk; bad?: boolean; id: number } | null>(null);
   const [, tick] = useState(0);
-  const dump = useRef<HTMLTextAreaElement>(null);
+  const saved = useRef(first);
+  const line = useRef<Promise<unknown>>(Promise.resolve());
 
+  const go = (r: RoomId) => { setRoom(r); setMenu(false); setDumpAt(0); scrollTo(0, 0); };
   useEffect(() => {
     window.desk.onHub(setHub);
-    window.desk.onDump(() => dump.current?.focus());
-    // Moves the page on to a new day, and keeps "20 minutes ago" true.
+    window.desk.onDump(() => { go("home"); setForm(null); setDumpAt(Date.now()); });
+    // Moves the app on to a new day and time of day, and keeps "20 minutes ago" true.
     const t = setInterval(() => tick((n) => n + 1), 60_000);
     return () => clearInterval(t);
   }, []);
+  useEffect(() => {
+    if (!said || said.bad) return;
+    const t = setTimeout(() => setSaid(null), said.undo ? 9000 : 6000);
+    return () => clearTimeout(t);
+  }, [said]);
 
-  /** Shows a change only once it's saved, so nothing looks saved when it isn't. */
-  const change = async (next: Desk, text: string) => {
-    try {
-      await window.desk.save(next);
+  const say = (text: string) => setSaid({ text, id: Date.now() });
+  /** One save at a time, each starting from the last. Shows a change only once it's saved. */
+  const change: House["change"] = (f, text, undo) => {
+    const run = line.current.then(async () => {
+      const before = saved.current;
+      const next = tidy(f(before), collegeToday());
+      try {
+        await window.desk.save(next);
+      } catch {
+        setSaid({ bad: true, id: Date.now(), text: "Couldn’t save that. Check that your disk isn’t full, then try again." });
+        return false;
+      }
+      saved.current = next;
       setDesk(next);
-      setSaid({ ok: true, text });
+      // Any newer change retires the last Undo, so it can't take back more than it says.
+      setSaid(text ? { text, id: Date.now(), undo: undo ? before : undefined } : null);
       return true;
-    } catch {
-      setSaid({ ok: false, text: "Couldn’t save that. Check that your disk isn’t full, then try again." });
-      return false;
-    }
+    });
+    line.current = run;
+    return run;
   };
 
-  const today = collegeToday();
-  const { crew } = hub;
-  const items = nextUp({ today, notes: desk.notes, snoozes: desk.snoozes, crew });
-  const current = desk.focus ? items.find((i) => i.key === desk.focus!.key) : undefined;
-  const top = current ?? items[0];
-  const rest = items.filter((i) => i !== top);
-  const inbox = desk.notes.filter((n) => n.status === "inbox");
-  const waiting = desk.notes.filter((n) => n.status === "todo" && (!n.remindOn || n.remindOn > today));
-  const later = waiting.filter((n) => n.remindOn).sort((a, b) => a.remindOn!.localeCompare(b.remindOn!));
-  const someday = waiting.filter((n) => !n.remindOn);
+  const now = new Date();
+  const today = collegeToday(now);
+  const { look } = desk;
+  const low = energyOn(desk, today) === "low";
+  const world = WORLDS[look.world];
+  const setLook = (c: Partial<Look>) => change((d) => ({ ...d, look: { ...d.look, ...c } }));
+  useLayoutEffect(() => paint(look, low, menu));
 
-  return (
-    <main>
-      {said && <p className={`notice${said.ok ? " ok" : ""}`} role="status">{said.text}</p>}
+  const items = nextUp({ today, notes: open(desk), snoozes: desk.snoozes, crew: hub.crew });
+  const mine = desk.notes.filter((t) => dayOf(t, today) === today);
+  const scene = sceneFor(look, now, mine.filter((t) => t.doneOn).length, mine.filter((t) => !t.doneOn).length);
+  const shown = ROOMS.filter((r) => r.id === "home" || r.id === room || (!look.hidden.includes(r.id) && (!low || allRooms || QUIET.includes(r.id))));
+  const here = ROOMS.find((r) => r.id === room)!;
 
-      {top ? (
-        <section className="card next" aria-labelledby="now">
-          <p className="muted">{current ? `Where was I? You left off ${agoText(desk.focus!.at, Date.now())}.` : "Next up"}</p>
-          <h2 id="now">{top.title}</h2>
-          <p className="muted">{top.why}</p>
-          {top.link && <button className="ghost" onClick={() => window.desk.open(top.link!.to)}>{top.link.label} in Crew Hub</button>}
-          {current && (
-            <form className="inline" key={top.key} onSubmit={(e) => {
-              e.preventDefault();
-              change(bookmark(desk, String(new FormData(e.currentTarget).get("note")).trim(), Date.now()), "Saved. It’ll be here when you get back.");
-            }}>
-              <label className="grow">Got pulled away? Leave yourself the next step
-                <input name="note" maxLength={300} defaultValue={desk.focus!.note} placeholder="Waiting on a price, then email Maya" />
-              </label>
-              <button className="ghost">Save my place</button>
-            </form>
-          )}
-          <div className="inline">
-            {!current && <button className="big" onClick={() => change(start(desk, top.key, Date.now()), "Started.")}>Start this</button>}
-            {top.clear && (
-              <button className={current ? "big" : "ghost"} onClick={() => change(putAway(desk, top, top.clear!.until, today), "Nice. That’s off your plate.")}>{top.clear.label}</button>
-            )}
-            <button className="ghost" onClick={() => change(notToday(desk, top, today), "Tomorrow, then.")}>Not today</button>
-            {current && <button className="ghost" onClick={() => change({ ...desk, focus: null }, "Put down.")}>Put it down</button>}
-          </div>
-        </section>
-      ) : (
-        <section className="card next">
-          <h2>Nothing needs you right now</h2>
-          <p className="muted">Anything you’ve put off will come back on its own.</p>
-        </section>
-      )}
-
-      {rest.length > 0 && (
-        <details className="card">
-          <summary>Show what’s after that ({rest.length})</summary>
-          {rest.map((i) => (
-            <div className="row" key={i.key}>
-              <span className="grow">{i.title}<br /><span className="small muted">{i.why}</span></span>
-              <button className="ghost" aria-label={`Do this instead: ${i.title}`} onClick={() => change(start(desk, i.key, Date.now()), "Started.")}>Do this instead</button>
-            </div>
-          ))}
-        </details>
-      )}
-
-      <section className="card">
-        <h2>Brain dump</h2>
-        <form className="stack" onSubmit={async (e) => {
-          e.preventDefault();
-          const r = splitDump(dump.current!.value);
-          if (!r.ok) return setSaid({ ok: false, text: r.reason });
-          const text = r.lines.length === 1 ? "Got it. It’s out of your head." : `Got all ${r.lines.length}. They’re out of your head.`;
-          if (await change(addNotes(desk, r.lines, () => crypto.randomUUID()), text)) dump.current!.value = "";
-        }}>
-          <label>Get it out of your head, one thing per line
-            <textarea ref={dump} rows={3} placeholder={"Theo needs gloves\nmove Thursday’s shift\nemail about budget"}
-              onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) e.currentTarget.form!.requestSubmit(); }} />
-          </label>
-          <div className="inline mid">
-            <button>Save</button>
-            {shortcut && <span className="small muted">{shortcut} brings you here from any app</span>}
-          </div>
-        </form>
-      </section>
-
-      {inbox[0] && <Sort key={inbox[0].id} note={inbox[0]} left={inbox.length} crew={crew} today={today}
-        onBad={() => setSaid({ ok: false, text: "Pick a date from today on." })}
-        onSort={(c) => change(updateNote(desk, inbox[0].id, { ...c, status: "todo" }),
-          !c.remindOn ? "Saved in Someday." : c.remindOn === today ? "It’s in Next up." : `It’ll come back ${rangeText(c.remindOn, c.remindOn)}.`)}
-        onDelete={() => change(deleteNote(desk, inbox[0].id), "Deleted.")} />}
-
-      {[{ title: "Coming back later", notes: later }, { title: "Someday", notes: someday }].map((g) => g.notes.length > 0 && (
-        <details className="card" key={g.title}>
-          <summary>{g.title} ({g.notes.length})</summary>
-          {g.notes.map((n) => (
-            <div className="row" key={n.id}>
-              <span className="grow">{n.text}<br /><span className="small muted">{[
-                n.remindOn && rangeText(n.remindOn, n.remindOn),
-                crew?.people.find((p) => p.id === n.personId)?.name,
-                crew?.units.find((u) => u.id === n.unitId)?.name,
-              ].filter(Boolean).join(" · ")}</span></span>
-              <button className="ghost" aria-label={`Do now: ${n.text}`} onClick={() => change(updateNote(desk, n.id, { remindOn: today }), "It’s in Next up.")}>Do now</button>
-              <button className="ghost" aria-label={`Delete: ${n.text}`} onClick={() => change(deleteNote(desk, n.id), "Deleted.")}>Delete</button>
-            </div>
-          ))}
-        </details>
-      ))}
-
-      <HubCard hub={hub} setHub={setHub} />
-    </main>
-  );
-}
-
-function Sort({ note, left, crew, today, onSort, onDelete, onBad }: {
-  note: DeskNote; left: number; crew: CrewSnapshot | null; today: string;
-  onSort(c: Pick<DeskNote, "personId" | "unitId" | "remindOn">): void; onDelete(): void; onBad(): void;
-}) {
-  const [person, setPerson] = useState<string | null>(null);
-  const [unit, setUnit] = useState("");
-  const [date, setDate] = useState("");
-  // Follows the guess until you choose, so it still works if Crew Hub loads late.
-  const personId = person ?? guessPerson(note.text, crew?.people ?? []) ?? "";
-  const go = (when: string) => {
-    const remindOn = remindDate(when, date, today);
-    if (remindOn === undefined) return onBad();
-    onSort({ personId: personId || null, unitId: unit || null, remindOn });
+  const house: House = {
+    desk, today, now, crew: hub.crew, hub, setHub, items, low, shortcut, change, say, go, edit: setForm,
+    finish: async (f, el) => {
+      const at = el.getBoundingClientRect();
+      if (await change(f, "Nice. That’s off your plate.", true)) celebrate(look, look.calm || low, at);
+    },
   };
+
   return (
-    <section className="card" aria-labelledby="sort">
-      <h2 id="sort">Sort it{left > 1 ? ` (${left} to go)` : ""}</h2>
-      <p className="quote">{note.text}</p>
-      <div className="stack">
-        {crew && (
-          <div className="inline">
-            <label>About someone?
-              <select value={personId} onChange={(e) => setPerson(e.target.value)}>
-                <option value="">Nobody</option>
-                {crew.people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-              </select>
-            </label>
-            <label>About a unit?
-              <select value={unit} onChange={(e) => setUnit(e.target.value)}>
-                <option value="">No unit</option>
-                {crew.units.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
-              </select>
-            </label>
+    <HouseContext value={house}>
+      <div id="bar"><span className="logo">The Athenaeum</span><button id="menu" aria-expanded={menu} onClick={() => setMenu(!menu)}>Rooms</button></div>
+      <aside>
+        <div className="logo">The Athenaeum</div>
+        <nav id="nav" aria-label="Rooms">
+          {shown.map((r) => (
+            <a key={r.id} href={`#${r.id}`} aria-current={r.id === room ? "page" : undefined} onClick={(e) => { e.preventDefault(); go(r.id); }}>
+              <span className="ic" style={{ "--c": r.color } as React.CSSProperties}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={r.icon} /></svg></span>
+              <span><b>{roomName(look.world, r.id)}</b><small>{r.about}</small></span>
+            </a>
+          ))}
+          {low && <button className="more" onClick={() => setAllRooms(!allRooms)}>{allRooms ? "Show fewer rooms" : "Show all rooms"}</button>}
+        </nav>
+        <Throne asleep={low} seat={world.seat} />
+      </aside>
+      <div>
+        <Strip look={look} set={setLook} low={low} open={studio} setOpen={setStudio} wake={() => change((d) => ({ ...d, energy: null, look: { ...d.look, calm: false } }))} />
+        {studio && <Studio look={look} set={setLook} scene={scene} close={() => setStudio(false)} />}
+        <main>
+          <div className={`top${room === "home" ? " big" : ""}`}>
+            <Scenery world={look.world} scene={scene} />
+            <div className="t"><div className="plate"><h1>{room === "home" ? greeting(now) : roomName(look.world, room)}</h1><p>{room === "home" ? `${fullDate(today)}. One thing at a time.` : here.about}</p></div></div>
           </div>
-        )}
-        <strong className="small" id="when">When should it come back?</strong>
-        <div className="inline" role="group" aria-labelledby="when">
-          <button onClick={() => go("today")}>Today</button>
-          <button onClick={() => go("tomorrow")}>Tomorrow</button>
-          <button onClick={() => go("week")}>Next week</button>
-          <button className="ghost" onClick={() => go("someday")}>Someday</button>
-        </div>
-        <div className="inline">
-          <label>Or a date<input type="date" min={today} value={date} onChange={(e) => setDate(e.target.value)} /></label>
-          <button className="ghost" onClick={() => go("date")}>Use that date</button>
-        </div>
-        <div><button className="ghost" onClick={onDelete}>Never mind, delete it</button></div>
+          <div className="in">
+            {hub.problem && room !== "work" && <p className="problem" role="alert">{hub.problem}</p>}
+            <Room id={room} dumpAt={dumpAt} />
+          </div>
+        </main>
       </div>
-    </section>
-  );
-}
-
-function HubCard({ hub, setHub }: { hub: Hub; setHub(h: Hub): void }) {
-  const [url, setUrl] = useState(hub.url ?? "");
-  return (
-    <section className="card">
-      <h2>Crew Hub</h2>
-      {hub.problem && <p className="notice" role="alert">{hub.problem}</p>}
-      {hub.state === "on" && (
-        <>
-          <p className="muted">Connected as {hub.crew?.name}. Updated {hub.at ? agoText(hub.at, Date.now()) : "never"}.</p>
-          <div className="inline">
-            <button className="ghost" onClick={() => window.desk.open("/")}>Open Crew Hub</button>
-            <button className="ghost" onClick={async () => setHub(await window.desk.refresh())}>Check now</button>
-            <button className="ghost" onClick={async () => setHub(await window.desk.disconnect())}>Disconnect</button>
-          </div>
-        </>
-      )}
-      {hub.state === "waiting" && (
-        <>
-          <p>Crew Hub opened in your browser. Approve this computer there if it shows this code:</p>
-          <p className="num code">{hub.code}</p>
-          <p className="muted">Had to sign in first? Sign in, come back here, and press Open it again.</p>
-          <div className="inline">
-            <button onClick={async () => setHub(await window.desk.connect(hub.url!))}>Open it again</button>
-            <button className="ghost" onClick={async () => setHub(await window.desk.disconnect())}>Cancel</button>
-          </div>
-        </>
-      )}
-      {hub.state === "off" && (
-        <form className="stack" onSubmit={async (e) => { e.preventDefault(); setHub(await window.desk.connect(url)); }}>
-          <p className="muted">Connect to see hours to approve, crew who are behind, open Lead spots and dates. My Desk only reads Crew Hub. Your notes stay on this computer.</p>
-          <label>Crew Hub’s web address
-            <input value={url} onChange={(e) => setUrl(e.target.value)} required placeholder="http://localhost:5173 for the demo" />
-          </label>
-          <div><button>Connect</button></div>
-        </form>
-      )}
-    </section>
+      {form && <TaskForm key={form.id ?? "new"} t={form} close={() => setForm(null)} />}
+      <div id="toast" role="status">
+        {said && <><span>{said.text}</span>{said.undo && <button onClick={() => { const b = said.undo!; change((d) => undoTo(d, b), "Put back."); }}>Undo</button>}{said.bad && <button onClick={() => setSaid(null)}>OK</button>}</>}
+      </div>
+    </HouseContext>
   );
 }
 
 const root = createRoot(document.getElementById("root")!);
 Promise.all([window.desk.load(), window.desk.hub(), window.desk.shortcut()]).then(
-  ([d, hub, shortcut]) => root.render(<StrictMode><App first={d ?? EMPTY} firstHub={hub} shortcut={shortcut} /></StrictMode>),
-  () => root.render(<main><h1>My Desk can’t open your notes</h1><p>Nothing was changed. Quit and open it again.</p></main>),
+  ([d, hub, shortcut]) => root.render(<StrictMode><App first={tidy(withDefaults(d), collegeToday())} firstHub={hub} shortcut={shortcut} /></StrictMode>),
+  () => root.render(<main className="in"><h1>The Athenaeum can’t open your notes</h1><p>Nothing was changed. Quit and open it again.</p></main>),
 );

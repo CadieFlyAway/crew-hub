@@ -102,7 +102,7 @@ export const sessions = sqliteTable(
   (t) => [index("sessions_person").on(t.personId)],
 );
 
-/** Computers running the My Desk app. Only a hash of each computer's key is stored. */
+/** Computers running The Athenaeum desktop app. Only a hash of each computer's key is stored. */
 export const deskKeys = sqliteTable(
   "desk_keys",
   {

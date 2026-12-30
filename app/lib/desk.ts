@@ -1,5 +1,5 @@
 /**
- * My Desk: what a staff member should look at next, one thing at a time.
+ * The Athenaeum: what a staff member should look at next, one thing at a time.
  * Pure functions, shared by Crew Hub and the desktop app in desktop/.
  */
 import { addDays, type CalendarEvent, rangeText } from "./hours";

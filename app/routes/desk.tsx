@@ -9,12 +9,12 @@ import { assertSameOrigin } from "~/lib/http.server";
 import { canUseDesk } from "~/lib/permissions";
 import type { Route } from "./+types/desk";
 
-export const meta: Route.MetaFunction = () => [{ title: "My Desk app · Crew Hub" }];
+export const meta: Route.MetaFunction = () => [{ title: "The Athenaeum · Crew Hub" }];
 
 const isHash = (s: string) => /^[0-9a-f]{64}$/.test(s);
 
 /**
- * Connects the My Desk app. The app makes its own key and opens this page
+ * Connects The Athenaeum. The app makes its own key and opens this page
  * with only the key's hash, so the key never passes through the browser.
  */
 export async function loader({ request, context }: Route.LoaderArgs) {
@@ -40,14 +40,14 @@ export async function action({ request, context }: Route.ActionArgs) {
   const d = db(context.get(cloudflareContext).env);
   const f = await request.formData();
   const id = str(f, "id");
-  if (!isHash(id)) return refuse("Open this page from the My Desk app.");
+  if (!isHash(id)) return refuse("Open this page from The Athenaeum.");
   const log = (action: string) =>
     d.insert(schema.auditLog).values({ actorId: a.id, action, subjectType: "desk", subjectId: a.id, detail: { code: matchCode(id) } });
   const row = await d.select().from(schema.deskKeys).where(eq(schema.deskKeys.id, id)).get();
   if (str(f, "intent") === "connect") {
     if (row) return refuse("That computer is already connected.");
     await runBatch(d, [d.insert(schema.deskKeys).values({ id, personId: a.id }), log("desk_connected")]);
-    return done("Connected. You can go back to My Desk.");
+    return done("Connected. You can go back to The Athenaeum.");
   }
   if (str(f, "intent") === "disconnect") {
     if (row?.personId !== a.id) return refuse("That computer isn’t connected.", 404);
@@ -66,16 +66,16 @@ export default function DeskApp({ loaderData: d }: Route.ComponentProps) {
   return (
     <>
       <div className="hero">
-        <h1>My Desk app</h1>
+        <h1>The Athenaeum</h1>
         <p>A desktop app that tells you what to do next. It reads Crew Hub and never changes it. Your notes stay on your computer.</p>
       </div>
       {r && <p className={`notice${r.ok ? " ok" : ""}`} role="status">{r.ok ? r.message : r.reason}</p>}
       {d.asking && (
         <section className="card">
           <h2>Connect this computer?</h2>
-          <p>My Desk should be showing this code right now:</p>
+          <p>The Athenaeum should be showing this code right now:</p>
           <p className="num" style={{ fontSize: 42 }}>{d.asking.code}</p>
-          <p className="muted">If it shows a different code, or you didn’t just press Connect in My Desk, close this page. Connecting lets that computer see crew names, who’s behind on hours, and what’s waiting on you.</p>
+          <p className="muted">If it shows a different code, or you didn’t just press Connect in The Athenaeum, close this page. Connecting lets that computer see crew names, who’s behind on hours, and what’s waiting on you.</p>
           <Form method="post">
             <input type="hidden" name="id" value={d.asking.id} />
             <button type="submit" name="intent" value="connect" disabled={busy}>The codes match, connect</button>
@@ -84,7 +84,7 @@ export default function DeskApp({ loaderData: d }: Route.ComponentProps) {
       )}
       <section className="card">
         <h2>Connected computers</h2>
-        {d.computers.length === 0 && <p className="muted">None yet. Open My Desk on your computer and press Connect.</p>}
+        {d.computers.length === 0 && <p className="muted">None yet. Open The Athenaeum on your computer and press Connect.</p>}
         {d.computers.map((c) => (
           <div className="row" key={c.id}>
             <span className="grow">{c.code} <span className="muted">since {c.since}</span></span>

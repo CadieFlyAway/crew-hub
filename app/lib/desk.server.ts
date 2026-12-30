@@ -1,4 +1,4 @@
-/** What the My Desk app reads from Crew Hub. Read-only, and only what its owner may see. */
+/** What The Athenaeum desktop app reads from Crew Hub. Read-only, and only what its owner may see. */
 import { eq } from "drizzle-orm";
 import * as schema from "../db/schema";
 import { hash } from "./auth/session.server";

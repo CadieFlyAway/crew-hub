@@ -48,7 +48,7 @@ export function canSeeUnit(a: Actor, u: Unit): boolean {
 
 export const canManagePeople = isStaff;
 export const canConfigureUnits = isStaff;
-/** The My Desk computer app is for staff. */
+/** The Athenaeum desktop app is for staff. */
 export const canUseDesk = isStaff;
 
 /**

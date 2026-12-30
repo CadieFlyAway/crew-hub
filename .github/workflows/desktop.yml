@@ -1,4 +1,4 @@
-name: My Desk app
+name: The Athenaeum
 on:
   workflow_dispatch:
   push:
@@ -27,7 +27,7 @@ jobs:
       - run: npm run package -- ${{ matrix.args }}
       - uses: actions/upload-artifact@v4
         with:
-          name: My Desk for ${{ matrix.name }}
+          name: The Athenaeum for ${{ matrix.name }}
           path: |
             desktop/release/*.dmg
             desktop/release/*.exe

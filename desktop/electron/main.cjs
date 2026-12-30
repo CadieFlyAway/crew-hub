@@ -1,5 +1,5 @@
 /**
- * My Desk's window, saved files and connection to Crew Hub.
+ * The Athenaeum's window, saved files and connection to Crew Hub.
  * The page never sees the Crew Hub key; it only gets what Crew Hub sent back.
  */
 const { app, BrowserWindow, globalShortcut, ipcMain, Menu, net, safeStorage, shell, Tray, nativeImage } = require("electron");
@@ -9,8 +9,15 @@ const path = require("node:path");
 
 // For automated tests, never in the packaged app: a separate data folder, no
 // real browser, and a stand-in for the system keychain on Linux test machines.
-const TEST = !app.isPackaged && process.env.MY_DESK_TEST === "1";
-if (TEST) app.setPath("userData", process.env.MY_DESK_DATA);
+const TEST = !app.isPackaged && process.env.ATHENAEUM_TEST === "1";
+if (TEST) app.setPath("userData", process.env.ATHENAEUM_DATA);
+
+// This app used to be called My Desk. Keep using that folder if it's there, so
+// notes and the Crew Hub connection carry over.
+else {
+  const old = path.join(app.getPath("appData"), "My Desk");
+  if (fs.existsSync(path.join(old, "desk.json")) || fs.existsSync(path.join(old, "crew-hub.json"))) app.setPath("userData", old);
+}
 
 const SHORTCUT = "CommandOrControl+Shift+Space";
 const file = (name) => path.join(app.getPath("userData"), name);
@@ -133,7 +140,7 @@ function connect(input) {
     return status();
   }
   if (!safeStorage.isEncryptionAvailable()) {
-    problem = "This computer can’t store the connection safely, so My Desk won’t connect.";
+    problem = "This computer can’t store the connection safely, so The Athenaeum won’t connect.";
     return status();
   }
   problem = null;
@@ -182,8 +189,8 @@ function show(focusDump = false) {
 
 function createWindow() {
   win = new BrowserWindow({
-    width: 560, height: 820, minWidth: 380, minHeight: 480,
-    title: "My Desk",
+    width: 1240, height: 860, minWidth: 380, minHeight: 480,
+    title: "The Athenaeum",
     icon: path.join(__dirname, "../assets/icon.png"),
     autoHideMenuBar: true,
     webPreferences: { preload: path.join(__dirname, "preload.cjs"), contextIsolation: true, sandbox: true, nodeIntegration: false },
@@ -228,9 +235,9 @@ else {
     const shortcutOk = globalShortcut.register(SHORTCUT, () => show(true));
     ipcMain.handle("shortcut", () => (shortcutOk ? (process.platform === "darwin" ? "⌘ Shift Space" : "Ctrl+Shift+Space") : null));
     tray = new Tray(nativeImage.createFromPath(path.join(__dirname, "../assets/tray.png")).resize({ width: 18, height: 18 }));
-    tray.setToolTip("My Desk");
+    tray.setToolTip("The Athenaeum");
     tray.setContextMenu(Menu.buildFromTemplate([
-      { label: "Open My Desk", click: () => show() },
+      { label: "Open The Athenaeum", click: () => show() },
       { label: "Brain dump", click: () => show(true) },
       { type: "separator" },
       { label: "Quit", click: () => app.quit() },
