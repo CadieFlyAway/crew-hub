@@ -335,7 +335,7 @@ function show(focusDump = false) {
 
 function createWindow() {
   win = new BrowserWindow({
-    width: 1240, height: 860, minWidth: 380, minHeight: 480,
+    width: 1300, height: 860, minWidth: 380, minHeight: 480,
     title: "The Athenaeum",
     icon: path.join(__dirname, "../assets/icon.png"),
     autoHideMenuBar: true,
