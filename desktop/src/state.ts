@@ -48,16 +48,18 @@ export interface Desk {
   focus: { key: string; note: string; at: number } | null;
   goals: Goal[];
   groceries: string[];
-  /** One journal entry and one card per day, by date. */
+  /** One entry and one card per day, by date. Pages move into the vault once there's a lock. */
   journal: Record<string, string>;
   cards: Record<string, { n: number; reversed: boolean }>;
+  /** The next day something private is due, so a locked room can still say so. Never says what. */
+  privateDue: string | null;
   /** Only counts on the day it was picked, so a hard day doesn't follow you. */
   energy: { level: Energy; on: string } | null;
   look: Look;
 }
 
 export const EMPTY: Desk = {
-  notes: [], snoozes: [], focus: null, goals: [], groceries: [], journal: {}, cards: {}, energy: null,
+  notes: [], snoozes: [], focus: null, goals: [], groceries: [], journal: {}, cards: {}, privateDue: null, energy: null,
   look: {
     world: "astra", time: "clock", weather: "clear", mode: "own", calm: false, lights: false, sound: false,
     card: true, reversals: true, main: "#14284f", accent: "#f2b632", hidden: [],
@@ -122,6 +124,7 @@ export const undoTo = (now: Desk, before: Desk): Desk => ({ ...now, notes: befor
 /** Rough minutes. Crew Hub items don't say, so these are guesses. */
 export function minutesOf(d: Desk, item: DeskItem): number {
   if (item.key.startsWith("note:")) return d.notes.find((n) => `note:${n.id}` === item.key)?.min ?? 10;
+  if (item.key.startsWith("private")) return 5;
   return item.key.startsWith("date:") || item.key.startsWith("lead:") ? 30 : 10;
 }
 

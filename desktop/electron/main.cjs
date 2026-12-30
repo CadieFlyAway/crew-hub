@@ -2,10 +2,11 @@
  * The Athenaeum's window, saved files and connection to Crew Hub.
  * The page never sees the Crew Hub key; it only gets what Crew Hub sent back.
  */
-const { app, BrowserWindow, globalShortcut, ipcMain, Menu, net, safeStorage, shell, Tray, nativeImage } = require("electron");
+const { app, BrowserWindow, clipboard, globalShortcut, ipcMain, Menu, net, powerMonitor, safeStorage, shell, Tray, nativeImage } = require("electron");
 const { createHash, randomBytes } = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
+const vault = require("./vault.cjs");
 
 // For automated tests, never in the packaged app: a separate data folder, no
 // real browser, and a stand-in for the system keychain on Linux test machines.
@@ -30,7 +31,7 @@ let quitting = false;
 /** Writes beside the old file, then swaps, so a crash never leaves half a file. */
 function save(name, value) {
   const to = file(name);
-  fs.writeFileSync(to + ".tmp", JSON.stringify(value, null, 2), { mode: 0o600 });
+  fs.writeFileSync(to + ".tmp", JSON.stringify(value, null, 2), { mode: 0o600, flush: true });
   fs.renameSync(to + ".tmp", to);
 }
 
@@ -177,6 +178,151 @@ setInterval(() => {
   }
 }, 2000);
 
+/* ---------- Private rooms ---------- */
+
+/** The encrypted file, and its key while unlocked. The key never leaves this process. */
+let box = null;
+let boxState = "none"; // none, locked, open or damaged
+let boxKey = null;
+let byCode = false; // Unlocked with the recovery code, so the old passcode isn't needed to change it.
+let lastCode = null;
+let lockAfter = 15;
+let lastActive = 0;
+let misses = 0;
+let tryAt = 0;
+
+const seal = (s) => safeStorage.encryptString(s).toString("base64");
+const unseal = (s) => safeStorage.decryptString(Buffer.from(s, "base64"));
+
+function loadBox() {
+  let raw;
+  try {
+    raw = fs.readFileSync(file("vault.json"), "utf8");
+  } catch (e) {
+    // Anything but "not there" must never look like an empty vault.
+    boxState = e.code === "ENOENT" ? "none" : "damaged";
+    return;
+  }
+  try {
+    box = JSON.parse(raw);
+  } catch {
+    box = null;
+  }
+  boxState = vault.looksRight(box) ? "locked" : "damaged";
+}
+
+function lockBox() {
+  boxKey?.fill(0);
+  boxKey = null;
+  lastCode = null;
+  byCode = false;
+  if (boxState !== "open") return;
+  boxState = "locked";
+  win?.webContents.send("vault:locked");
+}
+
+function opened(key, data, code) {
+  boxKey = key;
+  boxState = "open";
+  byCode = code;
+  misses = 0;
+  lastActive = Date.now();
+  if (data?.lockAfter > 0) lockAfter = data.lockAfter;
+}
+
+function saveBox(change) {
+  const next = { ...box, ...change };
+  save("vault.json", next);
+  box = next;
+}
+
+const no = (text) => ({ ok: false, problem: text });
+const TOO_SHORT = `Use at least ${vault.MIN} characters.`;
+
+async function tryOpen(secret, kind) {
+  const wait = Math.ceil((tryAt - Date.now()) / 1000);
+  if (wait > 0) return no(`Too many tries. Wait ${wait} seconds, then try again.`);
+  const r = await vault.open(box, secret, kind, unseal);
+  if (r.key) return r;
+  if (r.why === "wrong") {
+    if (++misses >= 5) tryAt = Date.now() + Math.min(300, 30 * 2 ** (misses - 5)) * 1000;
+    return no(kind === "code" ? "That isn’t the recovery code. Check it and try again." : "That isn’t the passcode. Try again.");
+  }
+  if (r.why === "computer") return no("This computer can’t use the passcode anymore. Your recovery code will still open it.");
+  return no("The passcode is right, but the private file is damaged. Nothing was changed.");
+}
+
+/** One at a time, so a double press can't create two vaults or dodge the wait. */
+let boxLine = Promise.resolve();
+const inLine = (f) => (_e, ...args) => (boxLine = boxLine.then(() => f(...args), () => f(...args)));
+
+function serveBox() {
+  // Only asked as the page starts, when it can't be holding anything yet.
+  ipcMain.handle("vault:start", inLine(() => {
+    lockBox();
+    return boxState;
+  }));
+  ipcMain.handle("vault:create", inLine(async (passcode, data) => {
+    if (boxState !== "none") return no("There’s already a lock.");
+    if (!vault.goodPasscode(passcode)) return no(TOO_SHORT);
+    if (!safeStorage.isEncryptionAvailable()) return no("This computer can’t store the lock safely, so the rooms stay closed.");
+    const made = await vault.create(passcode, data, seal);
+    save("vault.json", made.file);
+    box = made.file;
+    opened(made.key, data, false);
+    lastCode = made.code;
+    return { ok: true, code: made.code };
+  }));
+  ipcMain.handle("vault:unlock", inLine(async (secret, kind) => {
+    if (boxState !== "locked") return no("There’s nothing to unlock.");
+    const r = await tryOpen(secret, kind);
+    if (!r.key) return r;
+    opened(r.key, r.data, kind === "code");
+    return { ok: true, data: r.data };
+  }));
+  ipcMain.handle("vault:save", inLine((data) => {
+    if (boxState !== "open") throw new Error("locked");
+    saveBox({ data: vault.writeData(boxKey, data) });
+    if (data.lockAfter > 0) lockAfter = data.lockAfter;
+  }));
+  ipcMain.handle("vault:lock", inLine(lockBox));
+  // Someone who finds it unlocked still can't change how it opens.
+  const mayChange = async (current) => (byCode ? null : (await tryOpen(current, "passcode")).problem);
+  ipcMain.handle("vault:passcode", inLine(async (current, next) => {
+    if (boxState !== "open") return no("Unlock it first.");
+    if (!vault.goodPasscode(next)) return no(TOO_SHORT);
+    const bad = await mayChange(current);
+    if (bad) return no(bad);
+    saveBox({ passcode: await vault.wrapPasscode(boxKey, next, seal) });
+    byCode = false;
+    misses = 0;
+    return { ok: true };
+  }));
+  ipcMain.handle("vault:code", inLine(async (current) => {
+    if (boxState !== "open") return no("Unlock it first.");
+    const bad = await mayChange(current);
+    if (bad) return no(bad);
+    const { code, wrap } = await vault.wrapCode(boxKey);
+    saveBox({ recovery: wrap });
+    misses = 0;
+    lastCode = code;
+    return { ok: true, code };
+  }));
+  ipcMain.handle("vault:copy", () => lastCode && clipboard.writeText(lastCode));
+  // Keeps the old file, in case the passcode or code turns up later.
+  ipcMain.handle("vault:reset", inLine(() => {
+    if (boxState !== "locked" && boxState !== "damaged") return boxState;
+    fs.renameSync(file("vault.json"), file(`vault-old-${Date.now()}.json`));
+    box = null;
+    misses = tryAt = 0;
+    return (boxState = "none");
+  }));
+  ipcMain.on("vault:active", () => (lastActive = Date.now()));
+  setInterval(() => boxState === "open" && Date.now() - lastActive > lockAfter * 60_000 && lockBox(), 2000);
+  // A moment's grace, so the last words typed in the journal get saved.
+  for (const e of ["lock-screen", "suspend"]) powerMonitor.on(e, () => setTimeout(lockBox, 1000));
+}
+
 /* ---------- Window ---------- */
 
 function show(focusDump = false) {
@@ -216,6 +362,8 @@ else {
   app.whenReady().then(() => {
     if (TEST) safeStorage.setUsePlainTextEncryption?.(true);
     loadHub();
+    loadBox();
+    serveBox();
     ipcMain.handle("load", () => load("desk.json"));
     ipcMain.handle("save", (_e, desk) => save("desk.json", desk));
     ipcMain.handle("hub:status", status);

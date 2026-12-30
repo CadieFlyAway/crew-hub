@@ -2,7 +2,8 @@
 import { createContext, type ReactNode, useContext, useEffect, useRef, useState } from "react";
 import { type CrewSnapshot, type DeskItem, guessPerson, remindDate } from "../../app/lib/desk";
 import { rangeText } from "../../app/lib/hours";
-import type { Hub } from "./bridge";
+import type { Hub, VaultState } from "./bridge";
+import type { Private } from "./private";
 import { type Desk, dayOf, deleteNote, later, minutesText, type Part, saveTask, setDone, type Task, updateNote } from "./state";
 import { type RoomId, roomName, WORLDS } from "./worlds/worlds";
 
@@ -25,12 +26,25 @@ export interface House {
   /** Opens the task form, blank except for what's given. */
   edit(t: Partial<Task>): void;
   finish(f: (d: Desk) => Desk, at: HTMLElement): void;
+  vault: VaultState;
+  /** What's behind the lock, while it's open. */
+  priv: Private | null;
+  changePrivate(f: (p: Private) => Private, say?: string, undo?: boolean): Promise<boolean>;
+  finishPrivate(f: (p: Private) => Private, at: HTMLElement): void;
+  /** These say what went wrong, or nothing. */
+  created(passcode: string): Promise<string | void>;
+  unlock(secret: string, kind: "passcode" | "code"): Promise<string | void>;
+  startOver(): Promise<void>;
+  lock(): void;
+  showCode(code: string): void;
+  /** Opened with the recovery code, so it's time for a new passcode. */
+  needsPasscode: boolean;
+  passcodeSet(): void;
 }
 export const HouseContext = createContext<House>(null!);
 export const useHouse = () => useContext(HouseContext);
 
 export const PARTS: [Part, string][] = [["morning", "Morning"], ["afternoon", "Afternoon"], ["evening", "Evening"]];
-export const LOCKED: RoomId[] = ["money", "health"];
 const TASK_ROOMS: RoomId[] = ["work", "house", "goals", "ideas"];
 
 export const Card = ({ title, children, className = "" }: { title?: string; children: ReactNode; className?: string }) => (

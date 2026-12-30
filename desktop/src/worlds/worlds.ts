@@ -23,6 +23,8 @@ export interface World {
   seat: string;
   /** Room names, in ROOMS order. */
   rooms: string[];
+  /** Four words for how a day feels, best first. */
+  moods: string[];
   /** The mode this world was drawn for. */
   own: "light" | "dark";
   /** Page, card, text, accent, text on accent, menu, menu text. */
@@ -39,6 +41,7 @@ export const WORLDS: Record<WorldId, World> = {
   astra: {
     name: "The Astrarium", about: "Tarot, stars and old magic", helper: "Noctua", seat: "The Empress’s Seat",
     rooms: ["The Rotunda", "Today’s Orbit", "Seven Spheres", "Moon Almanac", "The Observatory", "Pentacles", "Temperance", "Cups", "Wands", "The Spread"],
+    moods: ["The Sun", "The Star", "The Moon", "The Tower"],
     own: "dark",
     light: "#f1edfa #fffdff #28213f #6a4fb0 #ffffff #2a2350 #f3eeff",
     dark: "#14122b #201c42 #f3eeff #e3be6a #241a05 #0e0c21 #f3eeff",
@@ -49,6 +52,7 @@ export const WORLDS: Record<WorldId, World> = {
   amau: {
     name: "Amaurot", about: "Final Fantasy XIV’s sunken city", helper: "Marlow", seat: "The Seat of Azem",
     rooms: ["Grand Concourse", "The Daily Tide", "Seven Bells", "Tide Table", "The Bureau", "The Vault", "The Baths", "The Convocation", "The Lighthouse", "Hall of Rhetoric"],
+    moods: ["Buoyant", "Level", "Sinking", "Full fathom five"],
     own: "dark",
     light: "#e3efed #f8fbf7 #0b2a2e #0d6268 #ffffff #062a2f #f3ead2",
     dark: "#04181c #08282d #f3ead2 #dcb869 #1f1603 #020d0f #f3ead2",
@@ -59,6 +63,7 @@ export const WORLDS: Record<WorldId, World> = {
   heart: {
     name: "Take Your Heart", about: "Persona 5’s phantom thieves", helper: "Alias", seat: "The Untouchable",
     rooms: ["The Hideout", "Today’s Target", "The Game Plan", "The Long Con", "The Day Job", "The Take", "Lay Low", "Found Family", "The Big Score", "Calling Card"],
+    moods: ["Unstoppable", "Slick", "Rattled", "Benched"],
     own: "dark",
     light: "#ffffff #f4f4f4 #111111 #c8102a #ffffff #a80b20 #ffffff",
     dark: "#0d0d0d #1c1c1c #ffffff #d4122a #ffffff #a80b20 #ffffff",
@@ -69,6 +74,7 @@ export const WORLDS: Record<WorldId, World> = {
   inq: {
     name: "The Inquisition", about: "Dragon Age’s mountain fortress", helper: "Corvin", seat: "The True Throne",
     rooms: ["The Great Hall", "Today’s Orders", "The Campaign", "The Chronicle", "The War Table", "The Coffers", "The Infirmary", "The Hearth", "The Quest", "The Rookery"],
+    moods: ["Victorious", "Holding", "Weary", "Wounded"],
     own: "light",
     light: "#efe4cb #faf3e0 #2c2417 #17654a #ffffff #17382c #f3e7c9",
     dark: "#1a1a14 #28281f #f3e7c9 #d0a24c #241803 #10201a #f3e7c9",
@@ -79,6 +85,7 @@ export const WORLDS: Record<WorldId, World> = {
   recl: {
     name: "The Reclamation", about: "Horizon’s overgrown old world", helper: "Focus", seat: "The Sun-Queen’s Seat",
     rooms: ["The Campfire", "Today’s Hunt", "Seven Suns", "The Long Count", "The Tallneck", "Metal Shards", "Medicine Pouch", "The Embrace", "The Proving", "Datapoints"],
+    moods: ["Thriving", "Stable", "Low power", "Repairing"],
     own: "dark",
     light: "#e9eee2 #f9fbf4 #1f2b21 #a2481c #ffffff #2b3d2e #eef5ea",
     dark: "#131c16 #1e2a21 #e9f3e6 #5fe0e6 #03282b #0c130f #e9f3e6",
@@ -89,6 +96,7 @@ export const WORLDS: Record<WorldId, World> = {
   game: {
     name: "Game Day", about: "Broadcast graphics, your colors", helper: "Scout", seat: "The Owner’s Box",
     rooms: ["Home Field", "Game Plan", "This Week’s Slate", "Full Season", "Press Box", "Ticket Office", "Training Room", "Home Team", "Trophy Case", "The Playbook"],
+    moods: ["Healthy", "Probable", "Questionable", "Out"],
     own: "light",
     light: "#f3f5f8 #ffffff #10151f var(--c1) var(--o1) var(--c1) var(--o1)",
     dark: "#0c1018 #171d29 #f4f6fb var(--c2) var(--o2) #060910 #ffffff",
@@ -99,6 +107,7 @@ export const WORLDS: Record<WorldId, World> = {
   dark: {
     name: "Dark Hour", about: "Persona 3’s midnight hour", helper: "Juno", seat: "The Moonlit Seat",
     rooms: ["The Dorm", "Today", "Seven Nights", "Moon Calendar", "Command Room", "Night Shop", "Condition", "Social Links", "The Tower", "Velvet Room"],
+    moods: ["Great", "Good", "Tired", "Sick"],
     own: "dark",
     light: "#eaf4f7 #ffffff #08263a #0a6c86 #ffffff #0b3550 #e6f6ff",
     dark: "#071a2b #0d2940 #e6f6ff #52e0ff #04202f #04111d #e6f6ff",

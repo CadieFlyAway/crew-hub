@@ -97,11 +97,12 @@ function Pick<K extends "time" | "weather" | "mode">({ label, k, look, set, opti
   );
 }
 
-export function Strip({ look, set, low, open, setOpen, wake }: { look: Look; set: Set; low: boolean; open: boolean; setOpen(o: boolean): void; wake(): void }) {
+export function Strip({ look, set, low, open, setOpen, wake, lock }: { look: Look; set: Set; low: boolean; open: boolean; setOpen(o: boolean): void; wake(): void; lock?(): void }) {
   const calm = look.calm || low;
   return (
     <div className="themes" role="group" aria-label="Look and feel">
       <button className="go" aria-expanded={open} onClick={() => setOpen(!open)}>Change world</button>
+      {lock && <button aria-label="Lock private rooms" onClick={lock}>Lock</button>}
       <Pick label="Time" k="time" look={look} set={set} options={[["clock", "Match my clock"], ["0", "Sunrise"], ["1", "Afternoon"], ["2", "Sunset"], ["3", "Night"]]} />
       <Pick label="Weather" k="weather" look={look} set={set} options={[["clear", "Clear"], ["rain", "Rain"], ["snow", "Snow"], ["fog", "Fog"], ["storm", "Thunderstorm"]]} />
       <Pick label="Mode" k="mode" look={look} set={set} options={[["own", "This world’s own"], ["light", "Light"], ["dark", "Dark"]]} />

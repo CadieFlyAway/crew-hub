@@ -43,14 +43,15 @@ A Mac and Windows app that holds a whole life, one thing at a time, and connects
 
 - **Home base.** The single most pressing item: your own tasks that are due, hours to approve, dates coming up, crew who are behind, and units without a Lead. **Not today** brings it back tomorrow. Start an item and it stays put, with a place to leave yourself the next step.
 - **How much have you got in you?** Five minutes, low battery or locked in: it only offers what fits. Low battery also quiets the art and puts most rooms away. It resets the next day.
-- **Rooms.** Today, the next seven days, the month, work and Crew Hub, home and family, goals, and ideas (sorting, a daily tarot card, a journal). They share one task list. Money and health stay shut until the app can lock and encrypt them.
+- **Rooms.** Today, the next seven days, the month, work and Crew Hub, home and family, goals, and ideas (sorting, a daily tarot card, a journal). They share one task list.
+- **Private rooms.** Money (bills, free trials, fun money) and health (mood, water, sleep, meds, appointments) open with a passcode, and so does the journal once a lock is set up. They lock again after a quiet spell, or when the computer locks or sleeps.
 - **Brain dump.** Ctrl+Shift+Space (⌘ Shift Space on a Mac) opens it from any app. Type one thing per line, then sort them one at a time.
 - **Worlds.** Seven looks that rename and redraw the same rooms, with time of day, weather, light and dark, and Calm. Colors and names are in `desktop/src/worlds/worlds.ts`, scenes in `art.ts`.
 - **Closing the window** leaves it running, so the shortcut keeps working. Quit from its tray or menu bar icon.
 
 **Connecting.** In the work room, press Connect and enter Crew Hub's address. Crew Hub opens in your browser, shows the same code as the app, and asks you to approve that computer. The app can then read crew items but never change anything. Remove a computer any time on Crew Hub's **The Athenaeum** page.
 
-**What's stored where.** Tasks, goals and journal pages stay in a file on your computer, not encrypted, and never go to Crew Hub. The latest crew names and items are saved there too, until you disconnect. The connection key is encrypted by your computer's keychain; Crew Hub stores only a hash of it.
+**What's stored where.** Everything you write stays on your computer and never goes to Crew Hub. Money, health and the journal are in `vault.json`, encrypted with AES-256-GCM. Its key is wrapped by your passcode (scrypt) and sealed by the computer's own encryption, and wrapped a second time by a recovery code that works on any computer. Lose both and nobody can open it. Outside the vault the app keeps only the next date something private is due. Tasks, goals and groceries are in `desk.json`, not encrypted, and so is the journal until you set up the lock. The latest crew names and items are saved there too, until you disconnect. The connection key is encrypted by your computer's keychain; Crew Hub stores only a hash of it.
 
 To run it from source, start Crew Hub first, then:
 

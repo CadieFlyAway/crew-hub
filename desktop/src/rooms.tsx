@@ -2,12 +2,14 @@
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { agoText, type DeskItem, splitDump } from "../../app/lib/desk";
 import { addDays, rangeText } from "../../app/lib/hours";
-import { Card, Helper, Line, LOCKED, PARTS, RoomTasks, Sort, TaskList, useHouse } from "./parts";
+import { Card, Helper, Line, PARTS, RoomTasks, Sort, TaskList, useHouse } from "./parts";
 import {
   addNotes, bookmark, dayOf, drawTarot, type Energy, energyOn, fits, type Goal, minutesOf, minutesText,
   monthDays, moonPhase, moveMonth, notToday, open, putAway, start, type Task,
 } from "./state";
 import { Drawing } from "./look";
+import { byDue, type Private, settle } from "./private";
+import { Behind, Health, Money, Unlock } from "./vault";
 import { drawCard, MAJOR } from "./worlds/tarot";
 import { DECREES, venatSitting } from "./worlds/venat";
 import { type RoomId, roomName, WORLDS } from "./worlds/worlds";
@@ -29,7 +31,8 @@ const steps = (title: string, min: number) => [
 ];
 
 function Home({ dumpAt }: { dumpAt: number }) {
-  const { desk, items, today, now, low, shortcut, change, say, finish } = useHouse();
+  const { desk, items, today, now, low, shortcut, change, say, finish, finishPrivate, vault } = useHouse();
+  const [asking, setAsking] = useState(false);
   const [help, setHelp] = useState<string | null>(null);
   const venat = useVenat();
   const dump = useRef<HTMLTextAreaElement>(null);
@@ -43,7 +46,10 @@ function Home({ dumpAt }: { dumpAt: number }) {
   const w = WORLDS[desk.look.world];
   const soon = open(desk).filter((t) => t.status === "todo" && t.remindOn && t.remindOn > today && t.remindOn <= addDays(today, 3)).sort((a, b) => a.remindOn!.localeCompare(b.remindOn!));
 
+  useEffect(() => { if (vault !== "locked") setAsking(false); }, [vault]);
+
   const why = (i: DeskItem) => {
+    if (i.key.startsWith("private")) return `Next up. ${i.why}.`;
     const t = desk.notes.find((n) => `note:${n.id}` === i.key);
     return t?.room ? `Next up, from ${roomName(desk.look.world, t.room)}` : i.key.startsWith("note:") ? "Next up" : `Next up, from ${roomName(desk.look.world, "work")}. ${i.why}.`;
   };
@@ -71,13 +77,15 @@ function Home({ dumpAt }: { dumpAt: number }) {
               </form>
             )}
             <div className="r">
-              {!current && <button className="go" onClick={() => change((d) => start(d, top.key, Date.now()), "Started.")}>Start this</button>}
-              {top.clear && <button className={current ? "go" : ""} onClick={(e) => finish((d) => putAway(d, top, top.clear!.until, today), e.currentTarget)}>{top.clear.label}</button>}
+              {top.key === "private" && !asking && <button className="go" onClick={() => setAsking(true)}>Unlock</button>}
+              {!current && !top.key.startsWith("private") && <button className="go" onClick={() => change((d) => start(d, top.key, Date.now()), "Started.")}>Start this</button>}
+              {top.clear && <button className={current || top.key.startsWith("private") ? "go" : ""} onClick={(e) => (top.key.startsWith("private:") ? finishPrivate((p) => settle(p, top.key.slice(8), today), e.currentTarget) : finish((d) => putAway(d, top, top.clear!.until, today), e.currentTarget))}>{top.clear.label}</button>}
               {top.link && <button onClick={() => window.desk.open(top.link!.to)}>{top.link.label} in Crew Hub</button>}
               <button onClick={() => change((d) => notToday(d, top, today), "Tomorrow, then.", true)}>Not today</button>
               {current && <button onClick={() => change((d) => ({ ...d, focus: null }), "Put down.")}>Put it down</button>}
-              <button aria-expanded={help === top.key} onClick={() => setHelp(help === top.key ? null : top.key)}>Break it down with {w.helper}</button>
+              {top.key !== "private" && <button aria-expanded={help === top.key} onClick={() => setHelp(help === top.key ? null : top.key)}>Break it down with {w.helper}</button>}
             </div>
+            {asking && top.key === "private" && <Unlock />}
             {help === top.key && <ol className="steps">{steps(top.title, minutesOf(desk, top)).map((s) => <li key={s}>{s}</li>)}</ol>}
           </>
         ) : (
@@ -117,7 +125,7 @@ const onDay = (tasks: Task[], day: string, today: string) => tasks.filter((t) =>
 
 function CrewItems({ title }: { title: string }) {
   const { items, today, change, finish } = useHouse();
-  const crew = items.filter((i) => !i.key.startsWith("note:"));
+  const crew = items.filter((i) => !/^(note:|private)/.test(i.key));
   if (!crew.length) return null;
   return (
     <Card title={title}>
@@ -135,9 +143,20 @@ function CrewItems({ title }: { title: string }) {
   );
 }
 
+/** Bills and care on one day, while they're unlocked. Overdue ones count as today. */
+const usePrivateOn = () => {
+  const { priv, today } = useHouse();
+  return (day: string) => (priv?.dues ?? []).filter((d) => (d.due < today ? today : d.due) === day).sort(byDue);
+};
+const PrivateLines = ({ day }: { day: string }) => {
+  const { desk } = useHouse();
+  return usePrivateOn()(day).map((d) => <Line key={d.id} note={roomName(desk.look.world, d.room)}>{d.trial ? `Cancel ${d.name}` : d.name}</Line>);
+};
+
 function Today() {
   const { desk, today } = useHouse();
   const mine = onDay(desk.notes, today, today);
+  const dues = usePrivateOn()(today).length > 0;
   const done = mine.filter((t) => t.doneOn).length;
   return (
     <>
@@ -149,6 +168,7 @@ function Today() {
         <Card title="Any time"><TaskList tasks={mine.filter((t) => !t.part)} add={{ remindOn: today }} room /></Card>
         {PARTS.map(([p, name]) => <Card key={p} title={name}><TaskList tasks={mine.filter((t) => t.part === p)} add={{ remindOn: today, part: p }} room none="" /></Card>)}
       </div>
+      {dues && <Card title="Private, due today"><PrivateLines day={today} /></Card>}
       <CrewItems title="Waiting in Crew Hub" />
     </>
   );
@@ -168,6 +188,7 @@ function Week() {
         <section key={d} className={`card${d === today ? " on" : ""}`}>
           <h3>{d === today ? "Today" : `${weekday(d)} ${Number(d.slice(8))}`}</h3>
           {events(d).map((e) => <p className="m" key={e.id}>{e.name}</p>)}
+          <PrivateLines day={d} />
           <TaskList tasks={onDay(desk.notes, d, today)} none="Open" add={{ remindOn: d }} room />
         </section>
       ))}
@@ -190,6 +211,7 @@ function Moon({ date }: { date: string }) {
 function Month() {
   const { desk, today } = useHouse();
   const events = useEvents();
+  const privately = usePrivateOn();
   const [month, setMonth] = useState(today.slice(0, 7));
   const [day, setDay] = useState(today);
   const to = (m: string) => { setMonth(m); setDay(m === today.slice(0, 7) ? today : `${m}-01`); };
@@ -207,11 +229,11 @@ function Month() {
           {monthDays(month).map((d, i) => {
             if (!d) return <span key={i} />;
             const tasks = onDay(desk.notes, d, today).filter((t) => !t.doneOn);
-            const n = tasks.length + events(d).length;
+            const n = tasks.length + events(d).length + privately(d).length;
             return (
               <button key={d} className={d === today ? "now-day" : ""} aria-pressed={day === d} aria-label={`${fullDate(d)}, ${n} ${n === 1 ? "thing" : "things"}`} onClick={() => setDay(d)}>
                 {Number(d.slice(8))}{moons && <Moon date={d} />}
-                <span className="dots">{events(d).slice(0, 2).map((e) => <i key={e.id} className="event" />)}{tasks.slice(0, 4).map((t) => <i key={t.id} />)}</span>
+                <span className="dots">{events(d).slice(0, 2).map((e) => <i key={e.id} className="event" />)}{[...tasks, ...privately(d)].slice(0, 4).map((t) => <i key={t.id} />)}</span>
               </button>
             );
           })}
@@ -219,6 +241,7 @@ function Month() {
       </Card>
       <Card title={day === today ? "Today" : fullDate(day)}>
         {events(day).map((e) => <Line key={e.id} note={rangeText(e.starts, e.ends)}>{e.name}</Line>)}
+        <PrivateLines day={day} />
         <TaskList tasks={onDay(desk.notes, day, today)} room add={{ remindOn: day }} />
       </Card>
     </>
@@ -283,16 +306,6 @@ function Work() {
       <RoomTasks id="work" title="Work to do" />
       <HubCard />
     </>
-  );
-}
-
-/** Money and health stay shut until what's in them can be locked and encrypted. */
-function Shut({ id }: { id: RoomId }) {
-  return (
-    <Card title="This room isn’t open yet">
-      <p>It opens once The Athenaeum has a lock and encryption, so nothing about your {id === "money" ? "money" : "health"} ever sits in a plain file.</p>
-      <p className="m gap">Until then, everything else you write is saved on this computer without encryption, so keep private details out of the other rooms too.</p>
-    </Card>
   );
 }
 
@@ -394,9 +407,18 @@ function Tarot() {
   );
 }
 
+/** In the vault if there is one, in the plain file if there isn't. */
 function Journal() {
-  const { desk, today, change } = useHouse();
-  const [text, setText] = useState(desk.journal[today] ?? "");
+  const { desk, today, change, changePrivate, vault, priv } = useHouse();
+  if (vault === "none") return <Pages key={today} pages={desk.journal} write={(f) => change((d) => ({ ...d, journal: f(d.journal) }))} note="Saves by itself, on this computer only. Set up the lock in the money or health room to encrypt it." />;
+  if (vault === "open" && priv) return <Pages key={today} pages={priv.journal} write={(f) => changePrivate((p) => ({ ...p, journal: f(p.journal) }))} note="Saves by itself, encrypted, on this computer only." />;
+  return vault === "locked" ? <Unlock title="Journal" /> : <Card title="Journal"><p>It’s in your private file, which can’t be read right now. Open the money or health room to see your choices.</p></Card>;
+}
+
+type Journals = Private["journal"];
+function Pages({ pages, write, note }: { pages: Journals; write(f: (j: Journals) => Journals): Promise<boolean>; note: string }) {
+  const { desk, today } = useHouse();
+  const [text, setText] = useState(pages[today] ?? "");
   const [state, setState] = useState("");
   const last = useRef(text);
   const timer = useRef<number>(undefined);
@@ -404,10 +426,7 @@ function Journal() {
     clearTimeout(timer.current);
     if (value === last.current) return;
     last.current = value;
-    const ok = await change((d) => {
-      const { [today]: _, ...rest } = d.journal;
-      return { ...d, journal: value.trim() ? { ...rest, [today]: value } : rest };
-    });
+    const ok = await write(({ [today]: _, ...rest }) => (value.trim() ? { ...rest, [today]: value } : rest));
     if (!ok) last.current = "\0"; // Not saved, so the next try isn't skipped.
     setState(ok ? "Saved." : "");
   };
@@ -416,7 +435,7 @@ function Journal() {
   latest.current = text;
   useEffect(() => () => void save(latest.current), []);
   const card = desk.look.card ? desk.cards[today] : undefined;
-  const past = Object.keys(desk.journal).filter((d) => d !== today).sort().reverse();
+  const past = Object.keys(pages).filter((d) => d !== today).sort().reverse();
   return (
     <Card title="Journal">
       <label>{card ? MAJOR[card.n].ask : "What’s one thing that went okay today?"}
@@ -428,11 +447,11 @@ function Journal() {
           timer.current = window.setTimeout(() => save(v), 700);
         }} />
       </label>
-      <p className="m" role="status">{state || "Saves by itself, on this computer only. It isn’t encrypted yet."}</p>
+      <p className="m" role="status">{state || note}</p>
       {past.length > 0 && (
         <details>
           <summary>Earlier pages ({past.length})</summary>
-          {past.map((d) => <article key={d}><h3>{fullDate(d)}, {d.slice(0, 4)}</h3>{desk.look.card && desk.cards[d] && <p className="m">{MAJOR[desk.cards[d].n].name}{desk.cards[d].reversed ? ", reversed" : ""}</p>}<p className="page">{desk.journal[d]}</p></article>)}
+          {past.map((d) => <article key={d}><h3>{fullDate(d)}, {d.slice(0, 4)}</h3>{desk.look.card && desk.cards[d] && <p className="m">{MAJOR[desk.cards[d].n].name}{desk.cards[d].reversed ? ", reversed" : ""}</p>}<p className="page">{pages[d]}</p></article>)}
         </details>
       )}
     </Card>
@@ -459,19 +478,20 @@ function Ideas() {
       </Card>
       {inbox[0] && <Sort key={inbox[0].id} note={inbox[0]} left={inbox.length} />}
       {desk.look.card && <Tarot />}
-      <Journal key={today} />
+      <Journal />
       <Card title="Someday"><TaskList tasks={someday} room add={{ room: "ideas" }} none="No someday ideas yet." /></Card>
     </>
   );
 }
 
 export function Room({ id, dumpAt }: { id: RoomId; dumpAt: number }) {
-  if (LOCKED.includes(id)) return <Shut id={id} />;
   switch (id) {
     case "today": return <Today />;
     case "week": return <Week />;
     case "month": return <Month />;
     case "work": return <Work />;
+    case "money": return <Behind>{(p) => <Money p={p} />}</Behind>;
+    case "health": return <Behind>{(p) => <Health p={p} />}</Behind>;
     case "house": return <HouseRoom />;
     case "goals": return <Goals />;
     case "ideas": return <Ideas />;
