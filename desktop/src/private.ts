@@ -33,7 +33,7 @@ export const EMPTY_PRIVATE: Private = { journal: {}, dues: [], fun: { weekly: 0,
 export const withPrivateDefaults = (p: Partial<Private>): Private => ({ ...EMPTY_PRIVATE, ...p });
 
 /** Moves plain journal pages in. Safe to run twice, in case the app stopped halfway. */
-export function adoptJournal(p: Private, pages: Record<string, string>): Private {
+export function adoptJournal<T extends Pick<Private, "journal">>(p: T, pages: Record<string, string>): T {
   const journal = { ...p.journal };
   for (const [day, text] of Object.entries(pages)) {
     const had = journal[day];
@@ -50,7 +50,8 @@ export function parseMoney(input: string): number | null | undefined {
 }
 export const moneyText = (cents: number) => `${cents < 0 ? "-" : ""}$${(Math.abs(cents) / 100).toLocaleString("en-US", { minimumFractionDigits: cents % 100 ? 2 : 0, maximumFractionDigits: 2 })}`;
 
-function step(d: Due, from: string): string {
+/** The next time something comes around after `from`. */
+export function nextDate(d: Pick<Due, "repeat" | "day">, from: string): string {
   if (d.repeat === "day") return addDays(from, 1);
   if (d.repeat === "week") return addDays(from, 7);
   const [y, m] = from.split("-").map(Number);
@@ -64,9 +65,9 @@ export function settle(p: Private, id: string, today: string): Private {
   const d = p.dues.find((x) => x.id === id);
   if (!d) return p;
   if (d.repeat === "once" || d.trial) return { ...p, dues: p.dues.filter((x) => x.id !== id) };
-  let due = step(d, d.due);
+  let due = nextDate(d, d.due);
   // Missed pills and habits are skipped. Missed bills are still owed, one at a time.
-  if (d.room === "health") while (due <= today) due = step(d, due);
+  if (d.room === "health") while (due <= today) due = nextDate(d, due);
   return { ...p, dues: p.dues.map((x) => (x.id === id ? { ...x, due, last: today } : x)) };
 }
 

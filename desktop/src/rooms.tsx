@@ -4,7 +4,7 @@ import { agoText, type DeskItem, splitDump } from "../../app/lib/desk";
 import { addDays, rangeText } from "../../app/lib/hours";
 import { Card, Helper, Line, PARTS, RoomTasks, Sort, TaskList, useHouse } from "./parts";
 import {
-  addNotes, bookmark, dayOf, drawTarot, type Energy, energyOn, fits, type Goal, minutesOf, minutesText,
+  addNotes, bookmark, dayOf, eventsOn, timeText, drawTarot, type Energy, energyOn, fits, type Goal, minutesOf, minutesText,
   monthDays, moonPhase, moveMonth, notToday, open, putAway, start, type Task,
 } from "./state";
 import { Drawing } from "./look";
@@ -47,6 +47,9 @@ function Home({ dumpAt }: { dumpAt: number }) {
   const soon = open(desk).filter((t) => t.status === "todo" && t.remindOn && t.remindOn > today && t.remindOn <= addDays(today, 3)).sort((a, b) => a.remindOn!.localeCompare(b.remindOn!));
 
   useEffect(() => { if (vault !== "locked") setAsking(false); }, [vault]);
+
+  const clock = new Intl.DateTimeFormat("en-GB", { timeZone: "America/New_York", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(now);
+  const nextEvent = eventsOn(desk, today).find((e) => e.time && e.time > clock);
 
   const why = (i: DeskItem) => {
     if (i.key.startsWith("private")) return `Next up. ${i.why}.`;
@@ -94,6 +97,7 @@ function Home({ dumpAt }: { dumpAt: number }) {
             <p className="m">{items.length ? "That counts as done for now. Go rest, or try a different energy level." : "Anything you’ve put off will come back on its own."}</p>
           </>
         )}
+        {nextEvent && <p className="m gap">Next on your calendar: <b>{nextEvent.name}</b>, {timeText(nextEvent.time!)}.</p>}
         {low && others > 0 && <p className="m gap">{others === 1 ? "One other thing is" : `${others} other things are`} safe and can wait. When you’ve got more in you, tap Anything.</p>}
       </section>
 
@@ -157,6 +161,7 @@ function Today() {
   const { desk, today } = useHouse();
   const mine = onDay(desk.notes, today, today);
   const dues = usePrivateOn()(today).length > 0;
+  const events = useEvents();
   const done = mine.filter((t) => t.doneOn).length;
   return (
     <>
@@ -164,6 +169,7 @@ function Today() {
         <p><b>{done} of {mine.length} done.</b> <span className="m">Anything left over moves to tomorrow by itself.</span></p>
         <div className="meter"><i style={{ width: `${mine.length ? (done / mine.length) * 100 : 0}%` }} /></div>
       </Card>
+      {events(today).length > 0 && <Card title="On the calendar"><EventLines day={today} /></Card>}
       <div className="g">
         <Card title="Any time"><TaskList tasks={mine.filter((t) => !t.part)} add={{ remindOn: today }} room /></Card>
         {PARTS.map(([p, name]) => <Card key={p} title={name}><TaskList tasks={mine.filter((t) => t.part === p)} add={{ remindOn: today, part: p }} room none="" /></Card>)}
@@ -174,10 +180,15 @@ function Today() {
   );
 }
 
+/** Crew Hub's dates and imported calendars. */
 const useEvents = () => {
-  const { crew } = useHouse();
-  return (day: string) => (crew?.events ?? []).filter((e) => e.starts <= day && e.ends >= day);
+  const { crew, desk } = useHouse();
+  return (day: string) => [
+    ...(crew?.events ?? []).filter((e) => e.starts <= day && e.ends >= day).map((e) => ({ id: e.id, name: e.name, time: null as string | null, place: undefined as string | undefined, note: rangeText(e.starts, e.ends) })),
+    ...eventsOn(desk, day).map((e) => ({ id: e.id, name: e.name, time: e.time, place: e.place, note: e.time ? timeText(e.time) : e.starts === e.ends ? "All day" : rangeText(e.starts, e.ends) })),
+  ];
 };
+const EventLines = ({ day }: { day: string }) => useEvents()(day).map((e) => <Line key={e.id} note={e.note}>{e.name}{e.place && <small>{e.place}</small>}</Line>);
 
 function Week() {
   const { desk, today } = useHouse();
@@ -187,9 +198,9 @@ function Week() {
       {Array.from({ length: 7 }, (_, i) => addDays(today, i)).map((d) => (
         <section key={d} className={`card${d === today ? " on" : ""}`}>
           <h3>{d === today ? "Today" : `${weekday(d)} ${Number(d.slice(8))}`}</h3>
-          {events(d).map((e) => <p className="m" key={e.id}>{e.name}</p>)}
+          {events(d).map((e) => <p className="m" key={e.id}>{e.time && `${timeText(e.time)} `}{e.name}</p>)}
           <PrivateLines day={d} />
-          <TaskList tasks={onDay(desk.notes, d, today)} none="Open" add={{ remindOn: d }} room />
+          <TaskList tasks={onDay(desk.notes, d, today)} none={events(d).length ? "" : "Open"} add={{ remindOn: d }} room />
         </section>
       ))}
     </div>
@@ -240,7 +251,7 @@ function Month() {
         </div>
       </Card>
       <Card title={day === today ? "Today" : fullDate(day)}>
-        {events(day).map((e) => <Line key={e.id} note={rangeText(e.starts, e.ends)}>{e.name}</Line>)}
+        <EventLines day={day} />
         <PrivateLines day={day} />
         <TaskList tasks={onDay(desk.notes, day, today)} room add={{ remindOn: day }} />
       </Card>
@@ -409,9 +420,9 @@ function Tarot() {
 
 /** In the vault if there is one, in the plain file if there isn't. */
 function Journal() {
-  const { desk, today, change, changePrivate, vault, priv } = useHouse();
-  if (vault === "none") return <Pages key={today} pages={desk.journal} write={(f) => change((d) => ({ ...d, journal: f(d.journal) }))} note="Saves by itself, on this computer only. Set up the lock in the money or health room to encrypt it." />;
-  if (vault === "open" && priv) return <Pages key={today} pages={priv.journal} write={(f) => changePrivate((p) => ({ ...p, journal: f(p.journal) }))} note="Saves by itself, encrypted, on this computer only." />;
+  const { desk, today, change, changePrivate, vault, priv, fresh } = useHouse();
+  if (vault === "none") return <Pages key={`${today} ${fresh}`} pages={desk.journal} write={(f) => change((d) => ({ ...d, journal: f(d.journal) }))} note="Saves by itself, on this computer only. Set up the lock in the money or health room to encrypt it." />;
+  if (vault === "open" && priv) return <Pages key={`${today} ${fresh}`} pages={priv.journal} write={(f) => changePrivate((p) => ({ ...p, journal: f(p.journal) }))} note="Saves by itself, encrypted, on this computer only." />;
   return vault === "locked" ? <Unlock title="Journal" /> : <Card title="Journal"><p>It’s in your private file, which can’t be read right now. Open the money or health room to see your choices.</p></Card>;
 }
 

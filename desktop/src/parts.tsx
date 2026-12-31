@@ -22,6 +22,8 @@ export interface House {
   /** Saves a change, then says so. False if it couldn't be saved. `undo` offers to take it back. */
   change(f: (d: Desk) => Desk, say?: string, undo?: boolean): Promise<boolean>;
   say(text: string): void;
+  /** Goes up when an import lands, so an open journal page picks up new words. */
+  fresh: number;
   go(room: RoomId): void;
   /** Opens the task form, blank except for what's given. */
   edit(t: Partial<Task>): void;
@@ -45,7 +47,7 @@ export const HouseContext = createContext<House>(null!);
 export const useHouse = () => useContext(HouseContext);
 
 export const PARTS: [Part, string][] = [["morning", "Morning"], ["afternoon", "Afternoon"], ["evening", "Evening"]];
-const TASK_ROOMS: RoomId[] = ["work", "house", "goals", "ideas"];
+export const TASK_ROOMS: RoomId[] = ["work", "house", "goals", "ideas"];
 
 export const Card = ({ title, children, className = "" }: { title?: string; children: ReactNode; className?: string }) => (
   <section className={`card ${className}`}>{title && <h2>{title}</h2>}{children}</section>

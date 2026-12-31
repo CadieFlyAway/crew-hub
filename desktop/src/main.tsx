@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { nextUp } from "../../app/lib/desk";
 import { collegeToday } from "../../app/lib/hours";
 import type { Hub, VaultState } from "./bridge";
+import { Importer } from "./importer";
 import { celebrate, Drawing, greeting, paint, Scenery, sceneFor, Strip, Studio } from "./look";
 import { type House, HouseContext, TaskForm } from "./parts";
 import { adoptJournal, EMPTY_PRIVATE, lockedItems, nextPrivateDue, type Private, privateItems, undoPrivate, withPrivateDefaults } from "./private";
@@ -53,13 +54,15 @@ function App({ first, firstHub, firstVault, shortcut }: { first: Desk; firstHub:
   const [priv, setPriv] = useState<Private | null>(null);
   const [code, setCode] = useState<string | null>(null);
   const [needsPasscode, setNeeds] = useState(false);
+  const [bringing, setBringing] = useState<{ files: File[]; id: number } | null>(null);
+  const [fresh, setFresh] = useState(0);
   const safe = useRef<Private | null>(null);
   const line = useRef<Promise<unknown>>(Promise.resolve());
 
   const go = (r: RoomId) => { setRoom(r); setMenu(false); setDumpAt(0); scrollTo(0, 0); };
   useEffect(() => {
     window.desk.onHub(setHub);
-    window.desk.onDump(() => { go("home"); setForm(null); setDumpAt(Date.now()); });
+    window.desk.onDump(() => { go("home"); setForm(null); setBringing(null); setDumpAt(Date.now()); });
     window.desk.vault.onLocked(() => {
       safe.current = null;
       setPriv(null);
@@ -72,6 +75,13 @@ function App({ first, firstHub, firstVault, shortcut }: { first: Desk; firstHub:
     let told = 0;
     const here = () => { if (Date.now() - told > 5000) { told = Date.now(); window.desk.vault.active(); } };
     for (const e of ["pointerdown", "keydown", "wheel"]) addEventListener(e, here, { passive: true });
+    // A file dropped anywhere opens the import window.
+    addEventListener("dragover", (e) => e.preventDefault());
+    addEventListener("drop", (e) => {
+      e.preventDefault();
+      const files = [...(e.dataTransfer?.files ?? [])];
+      if (files.length) { setForm(null); setBringing({ files, id: Date.now() }); }
+    });
     // Moves the app on to a new day and time of day, and keeps "20 minutes ago" true.
     const t = setInterval(() => tick((n) => n + 1), 60_000);
     return () => clearInterval(t);
@@ -80,6 +90,13 @@ function App({ first, firstHub, firstVault, shortcut }: { first: Desk; firstHub:
     if (!said || said.bad) return;
     const t = setTimeout(() => setSaid(null), said.undo ? 9000 : 6000);
     return () => clearTimeout(t);
+  }, [said]);
+
+  // Lifted above any open window each time, or a failed save could go unseen.
+  const toast = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (toast.current?.matches(":popover-open")) toast.current.hidePopover();
+    if (said) toast.current?.showPopover();
   }, [said]);
 
   const say = (text: string) => setSaid({ text, id: Date.now() });
@@ -175,7 +192,7 @@ function App({ first, firstHub, firstVault, shortcut }: { first: Desk; firstHub:
   const lock = () => void inLine(() => window.desk.vault.lock());
 
   const house: House = {
-    desk, today, now, crew: hub.crew, hub, setHub, items, low, shortcut, change, say, go, edit: setForm,
+    desk, today, now, fresh, crew: hub.crew, hub, setHub, items, low, shortcut, change, say, go, edit: setForm,
     finish: (f, el) => yay(change(f, "Nice. That’s off your plate.", true), el),
     finishPrivate: (f, el) => yay(changePrivate(f, "Nice. That’s off your plate.", true), el),
     vault, priv, changePrivate, lock, showCode: setCode, needsPasscode, passcodeSet: () => setNeeds(false),
@@ -212,6 +229,7 @@ function App({ first, firstHub, firstVault, shortcut }: { first: Desk; firstHub:
           ))}
           {low && <button className="more" onClick={() => setAllRooms(!allRooms)}>{allRooms ? "Show fewer rooms" : "Show all rooms"}</button>}
         </nav>
+        {!low && <button className="more bring" onClick={() => { setMenu(false); setBringing({ files: [], id: Date.now() }); }}>Bring things in</button>}
         <Throne asleep={low} seat={world.seat} />
       </aside>
       <div>
@@ -228,9 +246,10 @@ function App({ first, firstHub, firstVault, shortcut }: { first: Desk; firstHub:
           </div>
         </main>
       </div>
+      {bringing && <Importer key={bringing.id} files={bringing.files} close={() => { setBringing(null); setFresh((n) => n + 1); }} />}
       {code && <CodeWindow code={code} close={() => setCode(null)} />}
       {form && <TaskForm key={form.id ?? "new"} t={form} close={() => setForm(null)} />}
-      <div id="toast" role="status">
+      <div id="toast" ref={toast} popover="manual" role="status">
         {said && <><span>{said.text}</span>{said.undo && <button onClick={said.undo}>Undo</button>}{said.bad && <button onClick={() => setSaid(null)}>OK</button>}</>}
       </div>
     </HouseContext>

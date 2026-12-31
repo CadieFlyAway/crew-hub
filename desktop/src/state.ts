@@ -24,6 +24,26 @@ export interface Goal {
   next: string;
 }
 
+/** An event from an imported calendar file. */
+export interface CalEvent {
+  id: string;
+  name: string;
+  starts: string;
+  ends: string;
+  /** "14:00", or null for all day. */
+  time: string | null;
+  place?: string;
+}
+
+/** Bringing in a calendar with the same name replaces it, so updating never doubles anything. */
+export interface Calendar {
+  name: string;
+  /** The day it was brought in, and the last day it covers. */
+  on: string;
+  until: string;
+  events: CalEvent[];
+}
+
 export interface Look {
   world: WorldId;
   time: "clock" | "0" | "1" | "2" | "3";
@@ -48,6 +68,7 @@ export interface Desk {
   focus: { key: string; note: string; at: number } | null;
   goals: Goal[];
   groceries: string[];
+  calendars: Calendar[];
   /** One entry and one card per day, by date. Pages move into the vault once there's a lock. */
   journal: Record<string, string>;
   cards: Record<string, { n: number; reversed: boolean }>;
@@ -59,7 +80,7 @@ export interface Desk {
 }
 
 export const EMPTY: Desk = {
-  notes: [], snoozes: [], focus: null, goals: [], groceries: [], journal: {}, cards: {}, privateDue: null, energy: null,
+  notes: [], snoozes: [], focus: null, goals: [], groceries: [], calendars: [], journal: {}, cards: {}, privateDue: null, energy: null,
   look: {
     world: "astra", time: "clock", weather: "clear", mode: "own", calm: false, lights: false, sound: false,
     card: true, reversals: true, main: "#14284f", accent: "#f2b632", hidden: [],
@@ -119,7 +140,16 @@ export const notToday = (d: Desk, item: Pick<DeskItem, "key">, today: string) =>
 export const later = (d: Desk, t: Task, today: string) => putAway(d, { key: `note:${t.id}` }, addDays(t.remindOn && t.remindOn > today ? t.remindOn : today, 1), today);
 
 /** Undo puts back tasks, goals and groceries, but never touches the journal or the look. */
-export const undoTo = (now: Desk, before: Desk): Desk => ({ ...now, notes: before.notes, snoozes: before.snoozes, focus: before.focus, goals: before.goals, groceries: before.groceries });
+export const undoTo = (now: Desk, before: Desk): Desk => ({ ...now, notes: before.notes, snoozes: before.snoozes, focus: before.focus, goals: before.goals, groceries: before.groceries, calendars: before.calendars });
+
+export const setCalendar = (d: Desk, c: Calendar): Desk => ({ ...d, calendars: [...d.calendars.filter((x) => x.name !== c.name), c] });
+
+/** One day of imported events: all-day first, then by the clock. */
+export const eventsOn = (d: Desk, day: string): CalEvent[] =>
+  d.calendars.flatMap((c) => c.events.filter((e) => e.starts <= day && e.ends >= day).map((e) => ({ ...e, id: `${c.name}/${e.id}`, time: e.starts === day ? e.time : null })))
+    .sort((a, b) => (a.time ?? "").localeCompare(b.time ?? ""));
+
+export const timeText = (t: string) => `${+t.slice(0, 2) % 12 || 12}:${t.slice(3)} ${+t.slice(0, 2) < 12 ? "am" : "pm"}`;
 
 /** Rough minutes. Crew Hub items don't say, so these are guesses. */
 export function minutesOf(d: Desk, item: DeskItem): number {

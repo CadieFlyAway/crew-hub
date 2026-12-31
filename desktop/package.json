@@ -1,7 +1,7 @@
 {
   "name": "the-athenaeum",
   "productName": "The Athenaeum",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "description": "A home for your whole life, one thing at a time. The desktop companion to Crew Hub.",
   "author": "Crew Hub",
@@ -26,6 +26,8 @@
     "@types/react-dom": "^19.3.0",
     "electron": "^45.8.2",
     "electron-builder": "^26.18.0",
+    "fflate": "^0.8.4",
+    "ical.js": "^2.2.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "typescript": "^7.1.2",
