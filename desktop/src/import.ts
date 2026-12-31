@@ -16,6 +16,8 @@ export interface Source {
   text?: string;
   table?: string[][];
   ics?: string;
+  /** The calendar came from a web link with this id. */
+  link?: string;
   pages?: Page[];
 }
 

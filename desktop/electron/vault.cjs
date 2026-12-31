@@ -7,7 +7,7 @@
  * - wrapped by a 120-bit recovery code, which works on any computer.
  * Nothing here can open a vault without one of the two.
  */
-const { createCipheriv, createDecipheriv, randomBytes, scrypt } = require("node:crypto");
+const { createCipheriv, createDecipheriv, hkdfSync, randomBytes, scrypt } = require("node:crypto");
 
 const MIN = 6;
 const ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"; // No I, L, O or U, which get misread.
@@ -83,6 +83,18 @@ async function open(file, secret, kind, unseal) {
   }
 }
 
+/** The data key inside a recovery wrap, or null if the code is wrong. */
+async function keyFromCode(wrap, code) {
+  try {
+    return unshut(await stretch(cleanCode(code), Buffer.from(wrap.salt, "base64")), wrap.key, "recovery");
+  } catch {
+    return null;
+  }
+}
+
+/** Opens only what syncs while the vault is locked, never the vault itself. */
+const syncKey = (key) => Buffer.from(hkdfSync("sha256", key, "", "athenaeum sync", 32));
+
 const looksRight = (f) => f?.v === 1 && [f.passcode?.salt, f.passcode?.key, f.recovery?.salt, f.recovery?.key, f.data].every((x) => typeof x === "string");
 
-module.exports = { create, open, writeData, wrapPasscode, wrapCode, goodPasscode, looksRight, MIN };
+module.exports = { shut, unshut, keyFromCode, syncKey, create, open, writeData, wrapPasscode, wrapCode, goodPasscode, looksRight, MIN };

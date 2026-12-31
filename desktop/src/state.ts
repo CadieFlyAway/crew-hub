@@ -1,6 +1,7 @@
 /** Everything The Athenaeum saves on this computer, and the changes to it. Pure functions. */
 import type { DeskItem, DeskNote } from "../../app/lib/desk";
 import { addDays } from "../../app/lib/hours";
+import type { Meta } from "./sync";
 import { type RoomId, WORLDS, type WorldId } from "./worlds/worlds";
 
 export type Part = "morning" | "afternoon" | "evening";
@@ -41,6 +42,8 @@ export interface Calendar {
   /** The day it was brought in, and the last day it covers. */
   on: string;
   until: string;
+  /** Set if it updates itself from a web link. The link itself is kept encrypted elsewhere. */
+  link?: string;
   events: CalEvent[];
 }
 
@@ -77,6 +80,8 @@ export interface Desk {
   /** Only counts on the day it was picked, so a hard day doesn't follow you. */
   energy: { level: Energy; on: string } | null;
   look: Look;
+  /** Only on computers that sync. */
+  sync?: Meta;
 }
 
 export const EMPTY: Desk = {

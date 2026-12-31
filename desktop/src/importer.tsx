@@ -1,5 +1,6 @@
 /** "Bring things in": pick, drop or paste, check what was found, then add it. */
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { agoText } from "../../app/lib/desk";
 import { addDays, rangeText } from "../../app/lib/hours";
 import { ACCEPT, fromText, readFiles } from "./files";
 import { readCalendar } from "./ics";
@@ -9,7 +10,7 @@ import {
 import { TASK_ROOMS, useHouse } from "./parts";
 import { adoptJournal, moneyText } from "./private";
 import { setCalendar, timeText } from "./state";
-import { Behind } from "./vault";
+import { Behind, useStep } from "./vault";
 import { type RoomId, roomName } from "./worlds/worlds";
 
 const things = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
@@ -24,7 +25,8 @@ function groups(sources: Source[]): Source[][] {
 }
 
 export function Importer({ files, close }: { files: File[]; close(): void }) {
-  const { desk, today, change, go } = useHouse();
+  const { desk, today, change, go, now, linkNotes, refreshLinks } = useHouse();
+  const link = useStep();
   const box = useRef<HTMLDialogElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const [queue, setQueue] = useState<Source[][]>([]);
@@ -41,6 +43,13 @@ export function Importer({ files, close }: { files: File[]; close(): void }) {
     setBusy(false);
   };
   useEffect(() => { box.current?.showModal(); void take(files); }, []);
+
+  const follow = (url: string) => link.run(async () => {
+    const r = await window.desk.links.try(url);
+    if (!r.ok) return r.problem;
+    setTrouble([]);
+    setQueue([[{ name: "your calendar link", modified: today, ics: r.text, link: r.id }]]);
+  });
 
   const next = (room: RoomId | null) => {
     const to = room ?? last;
@@ -67,24 +76,33 @@ export function Importer({ files, close }: { files: File[]; close(): void }) {
           <form className="gap" onSubmit={(e) => {
             e.preventDefault();
             const text = String(new FormData(e.currentTarget).get("text"));
-            if (text.trim()) { setTrouble([]); setQueue([[fromText(text, { name: "what you pasted", modified: today })]]); }
+            if (/^\s*(https?|webcals?):\/\/\S+\s*$/i.test(text)) follow(text);
+            else if (text.trim()) { setTrouble([]); setQueue([[fromText(text, { name: "what you pasted", modified: today })]]); }
           }}>
             <label>Or paste a list<textarea name="text" rows={3} /></label>
             <div className="r end"><button>Use this</button></div>
+          </form>
+          <form className="gap" onSubmit={(e) => { e.preventDefault(); follow(String(new FormData(e.currentTarget).get("link"))); }}>
+            <label>Or a calendar link, which keeps itself up to date<input name="link" required autoComplete="off" spellCheck={false} placeholder="https://… ending in .ics" /></label>
+            {link.trouble}
+            <div className="r end"><button disabled={link.busy}>{link.busy ? "Checking…" : "Follow this calendar"}</button></div>
           </form>
           {desk.calendars.length > 0 && (
             <>
               <h3 className="gap">Calendars you’ve added</h3>
               {desk.calendars.map((c) => (
-                <div className="li" key={c.name}><span className="tx">{c.name}<small>{things(c.events.length, "event")}, added {rangeText(c.on, c.on)}</small></span><button aria-label={`Remove the calendar: ${c.name}`} onClick={() => change((d) => ({ ...d, calendars: d.calendars.filter((x) => x.name !== c.name) }), "Removed.", true)}>Remove</button></div>
+                <div className="li" key={c.name}><span className="tx">{c.name}<small>{things(c.events.length, "event")}, {!c.link ? `added ${rangeText(c.on, c.on)}` : linkNotes[c.link]?.at ? `checked ${agoText(linkNotes[c.link].at!, now.getTime())}` : "updates by itself"}{c.link && linkNotes[c.link]?.problem && <><br />{linkNotes[c.link].problem} Showing the last copy.</>}</small></span><button aria-label={`Remove the calendar: ${c.name}`} onClick={async () => { if ((await change((d) => ({ ...d, calendars: d.calendars.filter((x) => x.name !== c.name) }), "Removed.", !c.link)) && c.link) await window.desk.links.remove(c.link); }}>Remove</button></div>
               ))}
+              {desk.calendars.some((c) => c.link) && <div className="r end"><button onClick={() => link.run(refreshLinks)}>{link.busy ? "Checking…" : "Check for new events"}</button></div>}
             </>
           )}
           <details>
-            <summary>How do I get a file?</summary>
+            <summary>How do I get a file or link?</summary>
             <ul className="steps">
-              <li><b>Google Calendar:</b> on the website, open Settings, then Import &amp; export, then Export. The zip it gives you works as is.</li>
-              <li><b>Outlook or Apple Calendar:</b> look for Save Calendar or Export. You want a file ending in .ics.</li>
+              <li><b>Google Calendar link:</b> on the website, open Settings, click your calendar’s name on the left, and copy the “Secret address in iCal format.” Work and school accounts sometimes hide it.</li>
+              <li><b>Outlook link:</b> on the website, open Settings, then Calendar, then Shared calendars. Publish the calendar and copy its ICS link.</li>
+              <li><b>Google Calendar file:</b> on the website, open Settings, then Import &amp; export, then Export. The zip it gives you works as is.</li>
+              <li><b>Outlook or Apple Calendar file:</b> look for Save Calendar or Export. You want a file ending in .ics.</li>
               <li><b>Bank:</b> look for Download or Export near your transactions, and pick CSV or Excel. Three months or more finds bills best.</li>
               <li><b>To-do apps:</b> look for Export or Backup in settings. Or copy the list and paste it here.</li>
               <li><b>Journals:</b> text, Markdown, Word, or a Day One JSON export.</li>
@@ -195,7 +213,12 @@ function CalendarStep({ sources: [s], next, cols }: Props) {
   const old = desk.calendars.find((c) => c.name === name.trim());
   const coming = read.events.filter((e) => e.ends >= today);
   return (
-    <form onSubmit={add(() => change((d) => setCalendar(d, { name: name.trim(), on: today, until, events: read.events }), `Added ${things(read.events.length, "event")}.`, true), "month")}>
+    <form onSubmit={add(async () => {
+      if (s.link && !(await window.desk.links.keep(s.link))) return false;
+      const ok = await change((d) => setCalendar(d, { name: name.trim(), on: today, until, events: read.events, ...(s.link && { link: s.link }) }), `Added ${things(read.events.length, "event")}.`, !s.link && !old?.link);
+      if (ok && old?.link && old.link !== s.link) await window.desk.links.remove(old.link);
+      return ok;
+    }, "month")}>
       <p className="gap"><b>{things(read.events.length, "event")}</b>, {things(coming.length, "one", "of them")} still to come.</p>
       {coming.slice(0, 5).map((e) => <div className="li" key={e.id}><span className="tx">{e.name}</span><span className="m">{rangeText(e.starts, e.ends)}{e.time && `, ${timeText(e.time)}`}</span></div>)}
       {coming.length > 5 && <p className="m">And {things(coming.length - 5, "more", "more")}.</p>}
@@ -203,7 +226,7 @@ function CalendarStep({ sources: [s], next, cols }: Props) {
       {old && <p className="gap">This replaces the {old.name} you added {rangeText(old.on, old.on)}.</p>}
       {read.bad > 0 && <p className="gap">{things(read.bad, "event")} couldn’t be read and won’t be added.</p>}
       {read.cut && <p className="gap">That’s a lot of events, so only the first 5,000 are here.</p>}
-      <p className="m gap">{s.ics !== undefined && `Covers through ${rangeText(until, until)}, ${until.slice(0, 4)}. `}It’s a copy, so new events won’t show up by themselves. Bring in the same calendar again to update it. Calendars aren’t behind the lock.</p>
+      <p className="m gap">{s.ics !== undefined && `Covers through ${rangeText(until, until)}, ${until.slice(0, 4)}. `}{s.link ? "New events show up by themselves. The app checks every half hour while it’s running, but Google and Outlook can take a few hours to pass changes along." : "It’s a copy, so new events won’t show up by themselves. Bring in the same calendar again to update it, or use a calendar link."} Calendars aren’t behind the lock.</p>
       <Buttons add={old ? "Replace it" : "Add calendar"} off={busy || !read.events.length} next={next} />
     </form>
   );

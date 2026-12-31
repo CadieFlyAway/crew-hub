@@ -2,8 +2,10 @@
 import type { CrewSnapshot } from "../../app/lib/desk";
 import type { Private } from "./private";
 import type { Desk } from "./state";
+import type { Snapshot } from "./sync";
 
 export type VaultState = "none" | "locked" | "open" | "damaged";
+export interface SyncStatus { on: boolean; me: string | null; folder: string | null; problem: string | null; at: number | null; computers: { id: string; name: string; at: number }[] }
 type No = { ok: false; problem: string };
 
 export interface Hub {
@@ -39,6 +41,25 @@ declare global {
         reset(): Promise<VaultState>;
         active(): void;
         onLocked(f: () => void): void;
+      };
+      /** The encrypted copy in your cloud folder. */
+      sync: {
+        status(): Promise<SyncStatus>;
+        pick(): Promise<{ folder: string; found: "empty" | "mine" | "others" | "unreadable" } | null>;
+        start(): Promise<{ ok: true; me: string } | No>;
+        join(code: string, passcode: string, data: Private): Promise<{ ok: true; me: string } | No>;
+        /** Null if it couldn't be read. `ready` is false if this app is too old to write safely. */
+        read(): Promise<{ desk: Snapshot[]; private: Snapshot[]; ready: boolean; resend: boolean } | null>;
+        write(data: { desk: Snapshot; private: Snapshot | null }): Promise<boolean>;
+        off(): Promise<SyncStatus>;
+        onChanged(f: () => void): void;
+      };
+      /** Calendars that update from the web. The links themselves stay out of the page once added. */
+      links: {
+        try(url: string): Promise<{ ok: true; id: string; text: string } | No>;
+        keep(id: string): Promise<boolean>;
+        get(id: string): Promise<{ ok: true; text: string } | No | null>;
+        remove(id: string): Promise<void>;
       };
       onHub(f: (h: Hub) => void): void;
       onDump(f: () => void): void;

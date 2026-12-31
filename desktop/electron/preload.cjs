@@ -22,6 +22,22 @@ contextBridge.exposeInMainWorld("desk", {
     active: () => ipcRenderer.send("vault:active"),
     onLocked: (f) => void ipcRenderer.on("vault:locked", () => f()),
   },
+  sync: {
+    status: () => ipcRenderer.invoke("sync:status"),
+    pick: () => ipcRenderer.invoke("sync:pick"),
+    start: () => ipcRenderer.invoke("sync:start"),
+    join: (code, passcode, data) => ipcRenderer.invoke("sync:join", code, passcode, data),
+    read: () => ipcRenderer.invoke("sync:read"),
+    write: (data) => ipcRenderer.invoke("sync:write", data),
+    off: () => ipcRenderer.invoke("sync:off"),
+    onChanged: (f) => void ipcRenderer.on("sync:changed", () => f()),
+  },
+  links: {
+    try: (url) => ipcRenderer.invoke("links:try", url),
+    keep: (id) => ipcRenderer.invoke("links:keep", id),
+    get: (id) => ipcRenderer.invoke("links:get", id),
+    remove: (id) => ipcRenderer.invoke("links:remove", id),
+  },
   onHub: (f) => void ipcRenderer.on("hub", (_e, s) => f(s)),
   onDump: (f) => void ipcRenderer.on("dump", () => f()),
 });

@@ -2,7 +2,7 @@
 import { createContext, type ReactNode, useContext, useEffect, useRef, useState } from "react";
 import { type CrewSnapshot, type DeskItem, guessPerson, remindDate } from "../../app/lib/desk";
 import { rangeText } from "../../app/lib/hours";
-import type { Hub, VaultState } from "./bridge";
+import type { Hub, SyncStatus, VaultState } from "./bridge";
 import type { Private } from "./private";
 import { type Desk, dayOf, deleteNote, later, minutesText, type Part, saveTask, setDone, type Task, updateNote } from "./state";
 import { type RoomId, roomName, WORLDS } from "./worlds/worlds";
@@ -38,6 +38,15 @@ export interface House {
   unlock(secret: string, kind: "passcode" | "code"): Promise<string | void>;
   startOver(): Promise<void>;
   lock(): void;
+  sync: SyncStatus;
+  syncNow(): Promise<void>;
+  /** The first computer, or one coming back. */
+  startSync(empty: boolean): Promise<string | void>;
+  joinSync(code: string, passcode: string): Promise<string | void>;
+  stopSync(): Promise<void>;
+  /** How each linked calendar's last check went. */
+  linkNotes: Record<string, { at: number | null; problem: string | null }>;
+  refreshLinks(): Promise<void>;
   showCode(code: string): void;
   /** Opened with the recovery code, so it's time for a new passcode. */
   needsPasscode: boolean;

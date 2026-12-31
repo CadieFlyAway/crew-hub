@@ -137,3 +137,4 @@ aside .throne{margin-top:auto}#nav{margin-bottom:12px}
 .bring{flex:none;margin:0 0 12px}
 @media(max-width:760px){.page-row{grid-template-columns:1fr;padding-bottom:10px}.page-row>input{margin-left:46px;width:auto}}
 #toast{inset:auto 18px 18px auto;margin:0;border:0}
+.where{overflow-wrap:anywhere;font-size:14px;background:var(--soft);padding:8px 12px;border-radius:8px}

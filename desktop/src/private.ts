@@ -1,6 +1,7 @@
 /** What the vault holds, and the changes to it. Pure functions. */
 import type { DeskItem } from "../../app/lib/desk";
 import { addDays, rangeText } from "../../app/lib/hours";
+import type { Meta } from "./sync";
 
 export type Repeat = "once" | "day" | "week" | "month" | "year";
 
@@ -27,6 +28,8 @@ export interface Private {
   days: Record<string, { water?: number; mood?: number; sleep?: number }>;
   /** Minutes without a touch before it locks itself. */
   lockAfter: number;
+  /** Only on computers that sync. */
+  sync?: Meta;
 }
 
 export const EMPTY_PRIVATE: Private = { journal: {}, dues: [], fun: { weekly: 0, spent: [] }, days: {}, lockAfter: 15 };

@@ -9,6 +9,7 @@ import {
 } from "./state";
 import { Drawing } from "./look";
 import { byDue, type Private, settle } from "./private";
+import { rebase } from "./sync";
 import { Behind, Health, Money, Unlock } from "./vault";
 import { drawCard, MAJOR } from "./worlds/tarot";
 import { DECREES, venatSitting } from "./worlds/venat";
@@ -288,7 +289,7 @@ function HubCard() {
       )}
       {hub.state === "off" && (
         <form onSubmit={async (e) => { e.preventDefault(); setHub(await window.desk.connect(url)); }}>
-          <p className="m">Connect to see hours to approve, crew who are behind, open Lead spots and dates. The Athenaeum only reads Crew Hub. What you write here stays on this computer.</p>
+          <p className="m">Connect to see hours to approve, crew who are behind, open Lead spots and dates. The Athenaeum only reads Crew Hub. What you write here never goes to Crew Hub.</p>
           <label className="gap">Crew Hub’s web address<input value={url} onChange={(e) => setUrl(e.target.value)} required placeholder="http://localhost:5173 for the demo" /></label>
           <div className="r end"><button className="go">Connect</button></div>
         </form>
@@ -420,9 +421,9 @@ function Tarot() {
 
 /** In the vault if there is one, in the plain file if there isn't. */
 function Journal() {
-  const { desk, today, change, changePrivate, vault, priv, fresh } = useHouse();
+  const { desk, today, change, changePrivate, vault, priv, fresh, sync } = useHouse();
   if (vault === "none") return <Pages key={`${today} ${fresh}`} pages={desk.journal} write={(f) => change((d) => ({ ...d, journal: f(d.journal) }))} note="Saves by itself, on this computer only. Set up the lock in the money or health room to encrypt it." />;
-  if (vault === "open" && priv) return <Pages key={`${today} ${fresh}`} pages={priv.journal} write={(f) => changePrivate((p) => ({ ...p, journal: f(p.journal) }))} note="Saves by itself, encrypted, on this computer only." />;
+  if (vault === "open" && priv) return <Pages key={`${today} ${fresh}`} pages={priv.journal} write={(f) => changePrivate((p) => ({ ...p, journal: f(p.journal) }))} note={sync.on ? "Saves by itself, encrypted here and in your sync folder." : "Saves by itself, encrypted, on this computer only."} />;
   return vault === "locked" ? <Unlock title="Journal" /> : <Card title="Journal"><p>It’s in your private file, which can’t be read right now. Open the money or health room to see your choices.</p></Card>;
 }
 
@@ -431,16 +432,38 @@ function Pages({ pages, write, note }: { pages: Journals; write(f: (j: Journals)
   const { desk, today } = useHouse();
   const [text, setText] = useState(pages[today] ?? "");
   const [state, setState] = useState("");
-  const last = useRef(text);
+  /** The saved page these words were typed onto. */
+  const base = useRef(text);
+  const saving = useRef(0);
   const timer = useRef<number>(undefined);
   const save = async (value: string) => {
     clearTimeout(timer.current);
-    if (value === last.current) return;
-    last.current = value;
-    const ok = await write(({ [today]: _, ...rest }) => (value.trim() ? { ...rest, [today]: value } : rest));
-    if (!ok) last.current = "\0"; // Not saved, so the next try isn't skipped.
+    if (value === base.current) return;
+    const from = base.current;
+    base.current = value;
+    let put = value;
+    saving.current++;
+    const ok = await write(({ [today]: had = "", ...rest }) => {
+      put = rebase(had, from, value);
+      return put.trim() ? { ...rest, [today]: put } : rest;
+    });
+    saving.current--;
+    if (!ok) base.current = from; // Not saved, so the next try isn't skipped.
+    else if (put !== value) {
+      if (base.current === value) base.current = put;
+      setText((t) => rebase(put, value, t));
+    }
     setState(ok ? "Saved." : "");
   };
+  // Another computer's words can arrive while this page is open.
+  const page = pages[today] ?? "";
+  useEffect(() => {
+    if (saving.current || page === base.current) return;
+    const next = rebase(page, base.current, latest.current);
+    base.current = page;
+    setText(next);
+    if (next !== page) timer.current = window.setTimeout(() => save(next), 700);
+  }, [page]);
   // Saves what's typed if you leave the room before the pause does.
   const latest = useRef(text);
   latest.current = text;
@@ -479,7 +502,7 @@ function Ideas() {
   return (
     <>
       <Card>
-        <Helper><small>Simple built-in help. Nothing you write leaves this computer.</small></Helper>
+        <Helper><small>Simple built-in help. It’s not AI, and nothing you write is sent to one.</small></Helper>
         <div className="r gap">
           <button onClick={() => setAnswer(quickest ? [`Start with “${quickest.title}.” It’s about ${minutesText(minutesOf(desk, quickest))}, and getting one done makes the next one easier.`] : ["Today’s clear. Nothing first, nothing second."])}>What should I do first?</button>
           <button onClick={() => setAnswer(items[0] ? steps(items[0].title, minutesOf(desk, items[0])) : ["Nothing on your plate to break down. Enjoy it."])}>Break a task down</button>

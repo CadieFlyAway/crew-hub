@@ -16,7 +16,7 @@ const values = (e: FormEvent<HTMLFormElement>) => {
 };
 
 /** Runs one lock step at a time and shows what went wrong. */
-function useStep() {
+export function useStep() {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
   const run = async (f: () => Promise<string | void>) => {
@@ -34,7 +34,7 @@ function useStep() {
   return { busy, run, setProblem, trouble: problem && <p className="problem" role="alert">{problem}</p> };
 }
 
-const Secret = ({ label, name, focus }: { label: string; name: string; focus?: boolean }) => (
+export const Secret = ({ label, name, focus }: { label: string; name: string; focus?: boolean }) => (
   <label>{label}<input type="password" name={name} required maxLength={200} autoComplete="off" autoFocus={focus} /></label>
 );
 
