@@ -291,10 +291,10 @@ export function readBank(s: Source, swap = false, pick?: Columns): Bank {
 }
 
 /** The first two real words, so a store's changing codes and numbers don't split it up. */
-const STATE = /\s(a[klrz]|c[aot]|d[ce]|fl|ga|hi|i[adln]|k[sy]|la|m[adeinost]|n[cdehjmvy]|o[hkr]|pa|ri|s[cd]|t[nx]|ut|v[at]|w[aivy])\s*$/;
+const STATE = /^(a[klrz]|c[aot]|d[ce]|fl|ga|hi|i[adln]|k[sy]|la|m[adeinost]|n[cdehjmvy]|o[hkr]|pa|ri|s[cd]|t[nx]|ut|v[at]|w[aivy])$/;
 const merchant = (what: string) =>
-  what.toLowerCase().replace(STATE, "").replace(/\b(pos|debit|card|purchase|recurring|payment|ach|web|autopay|online|checkcard|visa|ppd|id|tst|sq|inc|llc|www|com|net)\b/g, " ")
-    .split(/[^a-z0-9&'’]+/).filter((w) => w.length > 1 && !/\d/.test(w)).slice(0, 2).join(" ");
+  what.toLowerCase().replace(/\b(pos|debit|card|purchase|recurring|payment|ach|web|autopay|online|checkcard|visa|ppd|id|tst|sq|inc|llc|www|com|net)\b/g, " ")
+    .split(/[^a-z0-9&'’]+/).filter((w) => w.length > 1 && !/\d/.test(w)).filter((w, i) => !i || !STATE.test(w)).slice(0, 2).join(" ");
 const titled = (s: string) => s.replace(/(^|\s)\S/g, (c) => c.toUpperCase());
 
 const EVERY: [Repeat, number, number, number][] = [["week", 6, 8, 4], ["month", 26, 35, 3], ["year", 355, 375, 2]];
